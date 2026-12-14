@@ -80,6 +80,7 @@ const deck=(()=>{
     connect.textContent='Open Apple Music'
     let now={state:'stopped'},heard=0,revision=0,busy=false,nextPoll=0
     let loaded=false,loading=false,started=false,pid=null
+    const songs=$('tracks')
     async function api(path,body){
       const reply=await fetch('/api/music'+path,body&&{
         method:'POST',headers:{'Content-Type':'application/json','X-Pixelcrafter':'1'},body:JSON.stringify(body)
@@ -108,9 +109,78 @@ const deck=(()=>{
       progress(position(),now.duration||0)
       if((now.pid||null)!==pid){
         pid=now.pid||null
-        cover.src=pid?'/api/music/art?pid='+pid:blank
+        cover.src=pid?artwork(pid):blank
+        mark()
       }
     }
+    const artwork=id=>'/api/music/art?pid='+id
+    // Highlight the current song, and bring it into view unless the list is being browsed.
+    function mark(){
+      songs.querySelector('[aria-current]')?.removeAttribute('aria-current')
+      const row=pid&&songs.querySelector(`[data-pid="${pid}"]`)
+      if(!row)return
+      row.setAttribute('aria-current','true')
+      if(!songs.matches(':hover'))songs.scrollTop=row.offsetTop-songs.offsetTop
+    }
+    // Fetch artwork only for rows in view, two at a time, so long playlists stay quick.
+    const waiting=new Set()
+    let fetching=0
+    const seen=new IntersectionObserver(entries=>{
+      for(const {target,isIntersecting} of entries)waiting[isIntersecting?'add':'delete'](target)
+      fetchArt()
+    },{root:songs,rootMargin:'50px'})
+    function fetchArt(){
+      for(const row of waiting){
+        if(fetching===2)return
+        waiting.delete(row)
+        seen.unobserve(row)
+        const img=row.querySelector('img')
+        fetching++
+        img.onload=img.onerror=e=>{
+          img.onload=img.onerror=null
+          if(e.type==='error')img.src=blank
+          fetching--
+          fetchArt()
+        }
+        img.src=artwork(row.dataset.pid)
+      }
+    }
+    async function showTracks(){
+      const name=list.value
+      seen.disconnect()
+      waiting.clear()
+      songs.hidden=!name
+      songs.replaceChildren('Loading songs…')
+      if(!name)return
+      try{
+        const {tracks}=await api('/tracks?playlist='+encodeURIComponent(name))
+        if(list.value!==name)return
+        songs.replaceChildren(...tracks.map(song=>{
+          const row=document.createElement('button'),img=new Image(),text=document.createElement('span')
+          const title=document.createElement('b'),artist=document.createElement('small'),time=document.createElement('time')
+          row.dataset.pid=song.pid
+          row.title=song.name
+          img.alt=''
+          img.src=blank
+          title.textContent=song.name
+          artist.textContent=song.artist
+          time.textContent=clock(song.duration)
+          text.append(title,artist)
+          row.append(img,text,time)
+          row.onclick=()=>{
+            started=true
+            act({action:'song',playlist:name,pid:song.pid},{state:'playing',track:song.name,artist:song.artist,
+              album:'',pid:song.pid,position:0,duration:song.duration})
+          }
+          seen.observe(row)
+          return row
+        }))
+        if(!tracks.length)songs.textContent='No songs in this playlist.'
+        songs.scrollTop=0
+        mark()
+      }catch(e){if(list.value===name){songs.hidden=true;failed(e)}}
+    }
+    list.onchange=showTracks
     function receive(data){
       now=data
       heard=performance.now()
@@ -148,6 +218,7 @@ const deck=(()=>{
         list.replaceChildren(...playlists.map(name=>new Option(name,name)))
         loaded=true
         render()
+        showTracks()
       }catch(e){failed(e)}
       loading=connect.disabled=false
     }

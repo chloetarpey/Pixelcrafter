@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pixelcrafter</title>
 <meta name="apple-music-token" content="">
-<link rel="stylesheet" href="player.css?v=bridge1">
+<link rel="stylesheet" href="player.css?v=tracks1">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
 body{margin:0;background:#42bed4;color:#24334b;font: bold 16px ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden}
@@ -850,10 +850,11 @@ function renderFrame(ms){
     <button id="playList">▶ Play</button>
     <button id="shuffleList">Shuffle</button>
   </div>
+  <div id="tracks" role="group" aria-label="Songs in this playlist" hidden></div>
   <label class="volume">Vol<input id="tuneVolume" type="range" min="0" max="100" value="100" aria-label="Apple Music volume"></label>
   <span id="mediaStatus" role="status"></span>
 </aside>
-<script src="player.js?v=bridge1"></script>
+<script src="player.js?v=tracks1"></script>
 <script>requestAnimationFrame(frame)</script>
 </body>
 </html>

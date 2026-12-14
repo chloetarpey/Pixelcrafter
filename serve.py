@@ -4,9 +4,11 @@
   GET  /api/ping             tells the page this server is here
   GET  /api/music            now playing (never launches Music)
   GET  /api/music/playlists  playlist names (may launch Music)
-  GET  /api/music/art        artwork for the current track
+  GET  /api/music/tracks     songs in ?playlist=name
+  GET  /api/music/art        artwork for the song ?pid=id
   POST /api/music            {"action": "play"|"pause"|"next"|"previous"}
                              {"action": "playlist", "name": str, "shuffle": bool}
+                             {"action": "song", "playlist": str, "pid": str}
                              {"action": "seek", "fraction": 0-1}   {"action": "volume", "level": 0-100}
                              {"action": "shuffle", "on": bool}     {"action": "repeat", "mode": "off"|"all"|"one"}
 """
@@ -17,6 +19,8 @@ PORT = int(os.environ.get("PORT", "8787"))
 HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 ART = pathlib.Path.home() / "Library" / "Caches" / "pixelcrafter-art"   # outside the web root
 SEP = "\x1f"
+PID = re.compile(r"[0-9A-F]{16}")
+picks = []                                                            # song picks, newest last
 TURN = threading.Lock()                                               # Music drops skips that overlap
 
 
@@ -61,32 +65,47 @@ def playlists():
     return [x for x in out.split(SEP) if x and x not in ("Music", "Music Videos")]
 
 
-def artwork():
+def tracks(name):
+    if name not in playlists():
+        raise ValueError("unknown playlist")
+    out = osa('on run argv\n tell application "Music" to set {n, a, i, d} to '
+              '{name, artist, persistent ID, duration} of tracks of user playlist (item 1 of argv)\n'
+              " set AppleScript's text item delimiters to (ASCII character 31)\n"
+              ' set RS to (ASCII character 30)\n'
+              ' return (n as text) & RS & (a as text) & RS & (i as text) & RS & (d as text)\nend run', name)
+    return [{"name": n, "artist": a, "pid": i, "duration": number(d)}
+            for n, a, i, d in zip(*(column.split(SEP) for column in out.split("\x1e"))) if PID.fullmatch(i)]
+
+
+def artwork(pid):
     """Embedded artwork first, then Apple's public iTunes Search API. Cached per track."""
-    n = now_playing()
-    if not n["pid"]:
+    if not PID.fullmatch(pid):
         return None
+    f = ART / (pid + ".img")
+    if f.exists():
+        return f.read_bytes()
     ART.mkdir(parents=True, exist_ok=True)
-    f = ART / (n["pid"] + ".img")
-    if not f.exists():
-        try:
-            osa('on run argv\n tell application "Music"\n  set t to current track\n'
-                '  if (count of artworks of t) is 0 then return "none"\n  set d to raw data of artwork 1 of t\n end tell\n'
-                ' set fh to open for access (POSIX file (item 1 of argv)) with write permission\n'
-                ' set eof fh to 0\n write d to fh\n close access fh\nend run', str(f))
-        except Exception:
-            f.unlink(missing_ok=True)
-        if f.exists() and f.stat().st_size < 100:
-            f.unlink()
-    if not f.exists():
-        q = urllib.parse.urlencode({"term": f'{n["artist"]} {n["track"]}', "entity": "song", "limit": 1})
+    part = ART / f"{pid}.{threading.get_ident()}.part"                # never serve a half-written image
+    # A streamed song may be playing without being in the library, so look at the current track first.
+    title = osa('on run argv\n tell application "Music"\n  set t to missing value\n'
+                '  try\n   if persistent ID of current track is (item 1 of argv) then set t to current track\n  end try\n'
+                '  if t is missing value then set t to first track of library playlist 1 whose persistent ID is (item 1 of argv)\n'
+                '  set title to (artist of t) & " " & (name of t)\n  set d to missing value\n'
+                '  try\n   set d to raw data of artwork 1 of t\n  end try\n end tell\n'
+                ' if d is not missing value then\n'
+                '  set fh to open for access (POSIX file (item 2 of argv)) with write permission\n'
+                '  set eof fh to 0\n  write d to fh\n  close access fh\n end if\n return title\nend run', pid, str(part))
+    if not part.exists() or part.stat().st_size < 100:
+        part.unlink(missing_ok=True)
+        q = urllib.parse.urlencode({"term": title, "entity": "song", "limit": 1})
         with urllib.request.urlopen("https://itunes.apple.com/search?" + q, timeout=6) as r:
             found = json.load(r).get("results", [])
         url = found[0].get("artworkUrl100", "").replace("100x100bb", "300x300bb") if found else ""
         if not url.startswith("https://"):
             return None
         with urllib.request.urlopen(url, timeout=6) as r:
-            f.write_bytes(r.read(2_000_000))
+            part.write_bytes(r.read(2_000_000))
+    part.replace(f)
     return f.read_bytes()
 
 
@@ -108,6 +127,17 @@ def act(body):
         osa('on run argv\n tell application "Music"\n  set shuffle enabled to ((item 2 of argv) is "true")\n'
             '  play user playlist (item 1 of argv)\n end tell\nend run',
             name, "true" if body.get("shuffle") is True else "false")
+    elif action == "song":
+        name, pid = body.get("playlist"), body.get("pid")
+        if not isinstance(name, str) or name not in playlists() or not isinstance(pid, str) or not PID.fullmatch(pid):
+            raise ValueError("unknown song")
+        # "play track" queues that one song and then stops. Revealing it first makes Music
+        # start there and carry on through the playlist. Music often ignores the first play
+        # after a stop, so ask again until it starts.
+        osa('on run argv\n tell application "Music"\n'
+            '  set t to first track of user playlist (item 1 of argv) whose persistent ID is (item 2 of argv)\n'
+            '  stop\n  reveal t\n  delay 0.2\n  repeat 8 times\n   play\n   repeat 4 times\n    delay 0.1\n'
+            '    if player state is playing then return\n   end repeat\n  end repeat\n end tell\nend run', name, pid)
     elif action == "seek":
         to = within(body.get("fraction"), 1)
         osa('on run argv\n tell application "Music" to set player position to '
@@ -126,12 +156,18 @@ def act(body):
     else:
         raise ValueError("unknown action")
     want = {"play": {"state": "playing"}, "pause": {"state": "paused"}, "playlist": {"state": "playing"},
-            "shuffle": {"shuffle": body.get("on") is True}, "repeat": {"repeat": body.get("mode")}}.get(action, {})
-    for _ in range(8):                                                # Music can report a change late
-        time.sleep(0.3)
+            "song": {"pid": body.get("pid")}, "shuffle": {"shuffle": body.get("on") is True},
+            "repeat": {"repeat": body.get("mode")}}.get(action, {})
+    for _ in range(12):                                               # Music can report a change late
+        time.sleep(0.2)
         now = now_playing()
         if all(now[k] == v for k, v in want.items()):
             break
+    if action == "song" and now["pid"] not in ("", body["pid"]):      # wrong song: play the right one by itself
+        osa('on run argv\n tell application "Music" to play (first track of user playlist (item 1 of argv)'
+            ' whose persistent ID is (item 2 of argv))\nend run', name, body["pid"])
+        time.sleep(0.8)
+        now = now_playing()
     return now
 
 
@@ -144,7 +180,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "private, max-age=86400" if ctype.startswith("image/") else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(data)
@@ -162,7 +198,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.reply(503, {"error": "Apple Music unavailable"})
 
     def do_GET(self):
-        path = self.path.split("?")[0]
+        path, _, query = self.path.partition("?")
+        query = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
         if not path.startswith("/api/"):
             return super().do_GET()
         if self.headers.get("Host") not in HOSTS:                     # blocks DNS rebinding
@@ -173,9 +210,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.run(now_playing)
         if path == "/api/music/playlists":
             return self.run(lambda: {"playlists": playlists()})
+        if path == "/api/music/tracks":
+            return self.run(lambda: {"tracks": tracks(query.get("playlist", ""))})
         if path == "/api/music/art":
             try:
-                img = artwork()
+                img = artwork(query.get("pid", ""))
             except Exception:
                 img = None
             if not img:
@@ -199,7 +238,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
                 raise ValueError("expected an object")
+            picking = body.get("action") == "song"
+            if picking:
+                picks.append(body)
             with TURN:
+                if picking and picks[-1] is not body:                 # a newer pick is already waiting
+                    return now_playing()
+                del picks[:-1]
                 return act(body)
         return self.run(go)
 

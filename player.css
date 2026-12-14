@@ -57,6 +57,19 @@ body:not([data-mode=play]) #stereo,#stereo [hidden]{display:none!important}
 #stereo .library{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 #stereo #appleConnect{flex:1}
 #stereo select{flex:1 1 100px;min-width:0;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:0;background:#04101c;color:#e2f3ff;font:500 12px ui-monospace,SFMono-Regular,Menlo,monospace}
+/* About four songs tall, and never less than two. */
+#tracks{height:clamp(104px,100dvh - 440px,202px);margin-top:8px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);background:#04101c;color:var(--muted);line-height:34px;text-indent:8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#tracks,#tracks *{touch-action:pan-y}
+#stereo #tracks button{display:flex;align-items:center;gap:10px;width:100%;height:48px;padding:0 10px 0 6px;border:0;border-bottom:1px solid #2c617955;background:none;text-align:left;text-indent:0;letter-spacing:0;text-transform:none;content-visibility:auto;contain-intrinsic-height:48px}
+#stereo #tracks button:hover{background:#56d6ff1f;box-shadow:none}
+#stereo #tracks button:focus-visible{outline-offset:-2px}
+#stereo #tracks [aria-current]{background:#56d6ff2b;box-shadow:inset 3px 0 var(--cyan)}
+#tracks img{width:36px;height:36px;flex:none;object-fit:cover;background:#061321}
+#tracks span{flex:1;min-width:0}
+#stereo #tracks b{font-size:13px;color:#e2f3ff}
+#stereo #tracks [aria-current] b{color:var(--cyan)}
+#stereo #tracks small{margin-top:1px;font-size:10px;line-height:1.35}
+#tracks time{color:#5f7d90;font-size:10px;font-variant-numeric:tabular-nums}
 #stereo [role=status]:not(:empty){display:block;margin-top:8px;color:#ffcf77}
 
 /* Shuffle, repeat, volume and playlists need the local Music app. */
