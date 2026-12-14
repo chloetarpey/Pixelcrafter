@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Pixelcrafter</title>
 <meta name="apple-music-token" content="">
-<link rel="stylesheet" href="player.css?v=5">
+<link rel="stylesheet" href="player.css?v=bridge1">
 <style>
 *{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
 body{margin:0;background:#42bed4;color:#24334b;font: bold 16px ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden}
@@ -830,16 +830,30 @@ function renderFrame(ms){
 <script src="bike.js?v=music2"></script>
 <script src="creative.js?v=music1"></script>
 <aside id="stereo" hidden aria-label="Music player">
+  <div class="bar"><span>◉ Audio · Apple Music</span><button id="collapse" aria-label="Minimize player" aria-expanded="true">▾</button></div>
+  <header>
+    <img id="cover" alt="">
+    <div><b id="trackName"></b><small id="artist"></small><small id="album"></small></div>
+    <span id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+  </header>
+  <div class="seek"><span id="elapsed">0:00</span><input id="seekTune" type="range" min="0" max="1000" value="0" aria-label="Track position"><span id="length">0:00</span></div>
+  <div class="controls">
+    <button id="shuffleTune" aria-label="Shuffle" title="Shuffle" aria-pressed="false"><svg viewBox="0 0 16 16"><path d="M1 4h3l7 8h2M1 12h3l2-2.3M9 6.3 11 4h2M12 1.5 14.5 4 12 6.5M12 9.5 14.5 12 12 14.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    <button id="skipBack" aria-label="Previous" title="Previous"><svg viewBox="0 0 16 16"><path d="M2 3h2v10H2zM14 3v10L5 8z"/></svg></button>
+    <button id="playTune" aria-label="Play" title="Play"><svg viewBox="0 0 16 16"><path class="go" d="M4 2v12l10-6z"/><path class="hold" d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>
+    <button id="skipNext" aria-label="Next" title="Next"><svg viewBox="0 0 16 16"><path d="M12 3h2v10h-2zM2 3v10l9-5z"/></svg></button>
+    <button id="repeatTune" aria-label="Repeat: off" title="Repeat: off"><svg viewBox="0 0 16 16"><path d="M2 8V4h11M14 8v4H3M11 1.5 13.5 4 11 6.5M5 9.5 2.5 12 5 14.5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><sup>1</sup></button>
+  </div>
   <div id="library" class="library">
     <button id="appleConnect">Apple Music</button>
     <select id="songs" aria-label="Songs"></select>
+    <button id="playList">▶ Play</button>
+    <button id="shuffleList">Shuffle</button>
   </div>
-  <header><img id="cover" alt=""><div><b id="trackName"></b><small id="artist"></small></div><button id="collapse" aria-label="Toggle player size">−</button></header>
-  <input id="seekTune" type="range" min="0" max="1000" value="0" aria-label="Track position">
-  <div class="controls"><button id="skipBack" aria-label="Previous">◀◀</button><button id="playTune" aria-label="Play">▶</button><button id="skipNext" aria-label="Next">▶▶</button><button id="showLibrary">Library</button></div>
+  <label class="volume">Vol<input id="tuneVolume" type="range" min="0" max="100" value="100" aria-label="Apple Music volume"></label>
   <span id="mediaStatus" role="status"></span>
 </aside>
-<script src="player.js?v=apple5"></script>
+<script src="player.js?v=bridge1"></script>
 <script>requestAnimationFrame(frame)</script>
 </body>
 </html>

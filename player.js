@@ -31,7 +31,7 @@ function toggleHeadphones(){
 const deck=(()=>{
   const el=$('stereo'),list=$('songs'),status=$('mediaStatus')
   el.addEventListener('keydown',e=>{
-    if(e.target.id==='appleLink'){
+    if(e.target.matches('select,#appleLink')){
       e.stopPropagation()
       if(e.key==='Escape')e.target.blur()
       return
@@ -39,29 +39,162 @@ const deck=(()=>{
     if(e.key!=='Escape'&&e.key.toLowerCase()!=='h')e.stopPropagation()
   })
   el.addEventListener('wheel',e=>e.stopPropagation(),{passive:true})
-  el.addEventListener('click',e=>{
-    if(e.target.matches('button'))e.target.blur()
-  })
-  $('cover').onerror=()=>{$('cover').src=cover()}
-  let kit,tracks=[],index=-1,revision=0
-  const art=document.createElement('canvas')
-  art.width=art.height=48
-  function cover(){
-    const c=art.getContext('2d')
-    c.fillStyle='#427ca0';c.fillRect(0,0,48,48)
-    c.fillStyle='#ffcf77';c.fillRect(28,6,12,12)
-    c.save();c.translate(21,44);hero(c,state.style,0,1);headphones(c,0,0,true);c.restore()
-    return art.toDataURL()
+  // Give the keyboard back to the game after every click or drag.
+  el.addEventListener('click',e=>e.target.closest('button')?.blur())
+  el.addEventListener('change',e=>e.target.blur())
+  function shrink(mini){
+    el.classList.toggle('mini',mini)
+    $('collapse').textContent=mini?'▴':'▾'
+    $('collapse').setAttribute('aria-label',mini?'Expand player':'Minimize player')
+    $('collapse').setAttribute('aria-expanded',!mini)
   }
-  const token=document.querySelector('meta[name="apple-music-token"]')?.content
-  if(!token){
-    // Apple handles playback and authentication inside its own origin.
-    list.remove()
-    $('seekTune').remove()
-    el.querySelector('.controls').remove()
-    el.prepend(el.querySelector('header'))
-    const library=$('library'), connect=$('appleConnect')
-    library.insertAdjacentHTML('beforeend',`
+  $('collapse').onclick=()=>shrink(!el.classList.contains('mini'))
+
+  const blank='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+    <path fill="#061321" d="M0 0h16v16H0z"/><path fill="#3c8fae" d="M6 3h6v7h-1v1H9V9h2V5H7v7H6v1H4v-2h2z"/></svg>`)
+  const cover=$('cover')
+  cover.onerror=()=>{if(cover.src!==blank)cover.src=blank}
+  function label(name,artist='',album=''){
+    $('trackName').textContent=$('trackName').title=name
+    $('artist').textContent=artist
+    $('album').textContent=album
+  }
+  function playing(on){
+    el.classList.toggle('playing',on)
+    $('playTune').setAttribute('aria-label',on?'Pause':'Play')
+    $('playTune').title=on?'Pause':'Play'
+  }
+  const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
+  function progress(position,length){
+    if($('seekTune').matches(':active'))return
+    $('seekTune').value=length>0?1000*position/length:0
+    $('elapsed').textContent=clock(position)
+    $('length').textContent=clock(length)
+  }
+
+  // Controls the Music app on this Mac through serve.py.
+  function bridge(){
+    el.classList.add('bridge')
+    list.setAttribute('aria-label','Playlist')
+    const connect=$('appleConnect')
+    connect.textContent='Open Apple Music'
+    let now={state:'stopped'},heard=0,revision=0,busy=false,nextPoll=0
+    let loaded=false,loading=false,started=false,pid=null
+    async function api(path,body){
+      const reply=await fetch('/api/music'+path,body&&{
+        method:'POST',headers:{'Content-Type':'application/json','X-Pixelcrafter':'1'},body:JSON.stringify(body)
+      })
+      const data=await reply.json()
+      if(!reply.ok)throw Error(data.error)
+      return data
+    }
+    const failed=e=>{status.textContent=e instanceof TypeError?'Lost the game server. Reopen Play Pixelcrafter.':e.message}
+    const on=()=>now.state==='playing'
+    const position=()=>Math.min(now.duration||0,(now.position||0)+(on()?(performance.now()-heard)/1000:0))
+    function render(){
+      playing(on())
+      sound.external(on()&&!!state.wearing)
+      label(now.track||'Nothing playing',
+        now.track?[now.artist,on()?'Playing':'Paused'].filter(Boolean).join(' · '):'Pick a playlist',now.album)
+      $('shuffleTune').setAttribute('aria-pressed',!!now.shuffle)
+      const repeat=now.repeat||'off'
+      $('repeatTune').dataset.mode=repeat
+      $('repeatTune').title='Repeat: '+repeat
+      $('repeatTune').setAttribute('aria-label','Repeat: '+repeat)
+      if(!$('tuneVolume').matches(':active'))$('tuneVolume').value=now.volume??100
+      $('seekTune').disabled=!now.duration
+      connect.hidden=loaded
+      list.hidden=$('playList').hidden=$('shuffleList').hidden=!loaded
+      progress(position(),now.duration||0)
+      if((now.pid||null)!==pid){
+        pid=now.pid||null
+        cover.src=pid?'/api/music/art?pid='+pid:blank
+      }
+    }
+    function receive(data){
+      now=data
+      heard=performance.now()
+      render()
+      if(now.running&&!loaded)playlists()
+    }
+    async function poll(){
+      if(busy)return
+      busy=true
+      const asked=revision
+      try{
+        const data=await api('')
+        if(asked===revision){status.textContent='';receive(data)}
+      }catch(e){if(asked===revision)failed(e)}
+      busy=false
+      nextPoll=Math.max(nextPoll,performance.now()+3000)
+    }
+    // Show the expected result at once, then settle on what Music reports.
+    async function act(body,expected={}){
+      const mine=++revision
+      now={...now,position:position(),...expected}
+      heard=performance.now()
+      status.textContent=''
+      render()
+      try{
+        const data=await api('',body)
+        if(mine===revision){receive(data);nextPoll=performance.now()+1000}
+      }catch(e){if(mine===revision){failed(e);nextPoll=performance.now()+3000}}
+    }
+    async function playlists(){
+      if(loading)return
+      loading=connect.disabled=true
+      try{
+        const {playlists}=await api('/playlists')
+        list.replaceChildren(...playlists.map(name=>new Option(name,name)))
+        loaded=true
+        render()
+      }catch(e){failed(e)}
+      loading=connect.disabled=false
+    }
+    connect.onclick=playlists
+    function play(){started=true;act({action:'play'},{state:'playing'})}
+    function hold(){started=false;act({action:'pause'},{state:'paused'})}
+    function playlist(shuffle){
+      if(!list.value)return
+      started=true
+      act({action:'playlist',name:list.value,shuffle},{shuffle})
+    }
+    $('playTune').onclick=()=>on()?hold():play()
+    $('skipBack').onclick=()=>act({action:'previous'})
+    $('skipNext').onclick=()=>act({action:'next'})
+    $('playList').onclick=()=>playlist(false)
+    $('shuffleList').onclick=()=>playlist(true)
+    $('shuffleTune').onclick=()=>act({action:'shuffle',on:!now.shuffle},{shuffle:!now.shuffle})
+    $('repeatTune').onclick=()=>{
+      const mode={off:'all',all:'one',one:'off'}[now.repeat]||'all'
+      act({action:'repeat',mode},{repeat:mode})
+    }
+    $('seekTune').oninput=e=>$('elapsed').textContent=clock(e.target.value/1000*(now.duration||0))
+    $('seekTune').onchange=e=>{
+      const fraction=e.target.value/1000
+      act({action:'seek',fraction},{position:fraction*now.duration})
+    }
+    $('tuneVolume').onchange=e=>act({action:'volume',level:+e.target.value},{volume:+e.target.value})
+    setInterval(()=>{
+      if(document.hidden||!el.checkVisibility())return
+      progress(position(),now.duration||0)
+      if(performance.now()>=nextPoll)poll()
+    },250)
+    return {
+      // Only stop music that was started from the game.
+      pause(){
+        if(started&&on())hold()
+        sound.external(false)
+      },
+      reset(){nextPoll=0;render()}
+    }
+  }
+
+  // No local server, such as a hosted copy: Apple's own player handles playback and sign-in.
+  function embed(){
+    el.classList.add('embed')
+    const connect=$('appleConnect')
+    $('library').insertAdjacentHTML('beforeend',`
       <form hidden id="appleForm">
         <input id="appleLink" type="url" required aria-label="Apple Music share link"
           placeholder="Paste song, album or playlist link" autocomplete="off">
@@ -70,6 +203,8 @@ const deck=(()=>{
       <button hidden id="stopApple">Stop</button>
       <button hidden id="gameMusic"></button>`)
     const form=$('appleForm'),input=$('appleLink'),stop=$('stopApple'),music=$('gameMusic')
+    const local=['127.0.0.1','localhost'].includes(location.hostname)
+    const hint=local?'Reopen Play Pixelcrafter for full Apple Music controls.':''
     let frame,muted=false
     function mute(on){
       muted=on
@@ -81,8 +216,8 @@ const deck=(()=>{
       frame=null
       mute(false)
       stop.hidden=music.hidden=form.hidden=true
-      connect.textContent='Apple Music'
-      status.textContent=''
+      connect.textContent='Choose music'
+      status.textContent=hint
     }
     stop.onclick=pause
     music.onclick=()=>mute(!muted)
@@ -100,6 +235,7 @@ const deck=(()=>{
       }
       input.blur()
       pause()
+      status.textContent=''
       frame=document.createElement('iframe')
       frame.title='Apple Music player'
       frame.allow='autoplay; encrypted-media; fullscreen'
@@ -110,137 +246,136 @@ const deck=(()=>{
       stop.hidden=music.hidden=false
       mute(true)
     }
-    $('collapse').onclick=()=>{$('collapse').textContent=el.classList.toggle('mini')?'+':'−'}
     return {
       pause,
       reset(){
         pause()
         input.value=''
-        $('cover').src=cover()
-        $('trackName').textContent='Headphones'
-        $('artist').textContent='Apple Music'
-        el.hidden=!state.wearing
-        el.classList.remove('mini')
-        $('collapse').textContent='−'
+        cover.src=blank
+        label('Headphones','Apple Music')
       }
     }
   }
-  function playing(on){
-    $('playTune').textContent=on?'Ⅱ':'▶'
-    $('playTune').setAttribute('aria-label',on?'Pause':'Play')
-    sound.external(on)
-  }
-  function pause(){
-    revision++
-    if(kit&&index>=0)kit.pause()
-    playing(false)
-  }
-  function reset(){
-    pause()
-    tracks=[];index=-1
-    list.replaceChildren()
-    $('cover').src=cover()
-    $('trackName').textContent='Headphones'
-    $('artist').textContent='Apple Music'
-    $('appleConnect').textContent='Apple Music'
-    list.hidden=true
-    $('seekTune').value=0
-    $('collapse').textContent='−'
-    $('library').hidden=false
-    el.classList.remove('mini')
-    el.hidden=!state.wearing
-    status.textContent=''
-  }
-  function library(items){
-    pause()
-    tracks=items;index=-1
-    list.hidden=!items.length
-    list.replaceChildren(new Option('Choose a song',''))
-    items.forEach((t,i)=>list.add(new Option(t.name+' — '+t.artist,i)))
-    status.textContent=items.length?'':'No songs found.'
-  }
-  async function startTrack(i){
-    if(!tracks.length){$('library').hidden=false;return}
-    pause()
-    const request=revision
-    index=(i+tracks.length)%tracks.length
-    list.value=index
-    const t=tracks[index]
-    $('trackName').textContent=t.name
-    $('artist').textContent=t.artist
-    $('cover').src=t.image||cover()
-    $('cover').animate([{opacity:.2,transform:'scale(.88)'},{opacity:1,transform:'scale(1)'}],{duration:250})
-    $('library').hidden=true
-    status.textContent=''
-    try{
-      await kit.setQueue({songs:[t.id]})
-      if(request!==revision)return
-      await kit.play()
-      if(request===revision)playing(true)
-    }catch{
-      if(request===revision){playing(false);status.textContent='Could not play this song.'}
+
+  // Plays the listener's library in the page. Needs the token from configure-music.cjs.
+  function musicKit(token){
+    let kit,tracks=[],index=-1,revision=0
+    function report(on){playing(on);sound.external(on)}
+    function pause(){
+      revision++
+      if(kit&&index>=0)kit.pause()
+      report(false)
     }
-  }
-  $('playTune').onclick=async()=>{
-    if(index<0)return startTrack(0)
-    if(kit.isPlaying)return pause()
-    try{await kit.play();playing(true)}catch{status.textContent='Choose another song.'}
-  }
-  $('skipBack').onclick=()=>startTrack(index-1)
-  $('skipNext').onclick=()=>startTrack(index+1)
-  list.onchange=()=>{list.blur();if(list.value!=='')startTrack(+list.value)}
-  $('showLibrary').onclick=()=>$('library').hidden=!$('library').hidden
-  $('collapse').onclick=()=>{$('collapse').textContent=el.classList.toggle('mini')?'+':'−'}
-  $('seekTune').oninput=e=>{
-    if(index<0)return
-    const t=+e.target.value/1000
-    kit.seekToTime(t*kit.currentPlaybackDuration)
-  }
-  setInterval(()=>{
-    if(index<0||el.hidden)return
-    const pos=kit.currentPlaybackTime
-    const len=kit.currentPlaybackDuration
-    if(len>0&&!$('seekTune').matches(':active'))$('seekTune').value=1000*pos/len
-    playing(kit.isPlaying)
-  },350)
-  $('appleConnect').onclick=async()=>{
-    const button=$('appleConnect')
-    button.disabled=true
-    try{
-      if(!kit){
-        if(!window.MusicKit)await new Promise((resolve,reject)=>{
-          const script=document.createElement('script')
-          script.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js'
-          script.onload=resolve;script.onerror=reject
-          document.head.append(script)
-        })
-        kit=await MusicKit.configure({developerToken:token,app:{name:'Pixelcrafter',build:'1'}})
+    function reset(){
+      pause()
+      tracks=[];index=-1
+      list.replaceChildren()
+      list.hidden=true
+      cover.src=blank
+      label('Headphones','Apple Music')
+      $('appleConnect').textContent='Apple Music'
+      progress(0,0)
+      status.textContent=''
+    }
+    function library(items){
+      pause()
+      tracks=items;index=-1
+      list.hidden=!items.length
+      list.replaceChildren(new Option('Choose a song',''))
+      items.forEach((t,i)=>list.add(new Option(t.name+' — '+t.artist,i)))
+      status.textContent=items.length?'':'No songs found.'
+    }
+    async function startTrack(i){
+      if(!tracks.length)return
+      pause()
+      const request=revision
+      index=(i+tracks.length)%tracks.length
+      list.value=index
+      const t=tracks[index]
+      label(t.name,t.artist)
+      cover.src=t.image||blank
+      status.textContent=''
+      try{
+        await kit.setQueue({songs:[t.id]})
+        if(request!==revision)return
+        await kit.play()
+        if(request===revision)report(true)
+      }catch{
+        if(request===revision){report(false);status.textContent='Could not play this song.'}
       }
-      if(kit.isAuthorized&&button.textContent==='Sign out'){
-        pause();await kit.unauthorize()
-        reset()
-        button.textContent='Apple Music'
-        return
-      }
-      if(!kit.isAuthorized)await kit.authorize()
-      button.textContent='Sign out'
-      const items=[]
-      let path='/v1/me/library/songs?limit=100'
-      while(path){
-        const {data}=await kit.api.music(path)
-        for(const song of data.data){
-          const a=song.attributes
-          if(!a?.playParams)continue
-          items.push({name:a.name,artist:a.artistName,id:a.playParams.catalogId||song.id,
-            image:a.artwork?.url.replace('{w}','160').replace('{h}','160')})
+    }
+    $('playTune').onclick=async()=>{
+      if(index<0)return startTrack(0)
+      if(kit.isPlaying)return pause()
+      try{await kit.play();report(true)}catch{status.textContent='Choose another song.'}
+    }
+    $('skipBack').onclick=()=>startTrack(index-1)
+    $('skipNext').onclick=()=>startTrack(index+1)
+    list.onchange=()=>{if(list.value!=='')startTrack(+list.value)}
+    $('seekTune').onchange=e=>{
+      if(index>=0)kit.seekToTime(e.target.value/1000*kit.currentPlaybackDuration)
+    }
+    setInterval(()=>{
+      if(index<0||el.hidden)return
+      progress(kit.currentPlaybackTime,kit.currentPlaybackDuration)
+      report(kit.isPlaying)
+    },350)
+    $('appleConnect').onclick=async()=>{
+      const button=$('appleConnect')
+      button.disabled=true
+      try{
+        if(!kit){
+          if(!window.MusicKit)await new Promise((resolve,reject)=>{
+            const script=document.createElement('script')
+            script.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js'
+            script.onload=resolve;script.onerror=reject
+            document.head.append(script)
+          })
+          kit=await MusicKit.configure({developerToken:token,app:{name:'Pixelcrafter',build:'1'}})
         }
-        path=data.next
-      }
-      library(items)
-    }catch{status.textContent='Apple Music could not load. Try again.'}
-    finally{button.disabled=false}
+        if(kit.isAuthorized&&button.textContent==='Sign out'){
+          pause();await kit.unauthorize()
+          reset()
+          return
+        }
+        if(!kit.isAuthorized)await kit.authorize()
+        button.textContent='Sign out'
+        const items=[]
+        let path='/v1/me/library/songs?limit=100'
+        while(path){
+          const {data}=await kit.api.music(path)
+          for(const song of data.data){
+            const a=song.attributes
+            if(!a?.playParams)continue
+            items.push({name:a.name,artist:a.artistName,id:a.playParams.catalogId||song.id,
+              image:a.artwork?.url.replace('{w}','160').replace('{h}','160')})
+          }
+          path=data.next
+        }
+        library(items)
+      }catch{status.textContent='Apple Music could not load. Try again.'}
+      finally{button.disabled=false}
+    }
+    return {pause,reset}
   }
-  return {pause,reset}
+
+  // The game calls pause and reset straight away, so they must work before a player is chosen.
+  let player
+  function use(chosen){player=chosen;player.reset()}
+  cover.src=blank
+  label('Headphones','Apple Music')
+  const token=document.querySelector('meta[name="apple-music-token"]')?.content
+  if(token)use(musicKit(token))
+  else fetch('/api/ping').then(r=>r.ok&&r.json()).then(r=>!!r?.music,()=>false)
+    .then(found=>use(found?bridge():embed()))
+  return {
+    pause(){player?.pause()},
+    reset(){
+      el.hidden=!state.wearing
+      shrink(false)
+      player?.reset()
+    }
+  }
 })()
 
 // Rebuild from a fixed origin and discard sharing and tracking parameters.

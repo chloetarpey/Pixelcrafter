@@ -1,43 +1,78 @@
-body:not([data-mode=play]) #stereo{display:none}
-#stereo{position:fixed;right:16px;bottom:20px;width:min(278px,92vw);color:#fff2ce;background:#292239;border:3px solid #171528;border-radius:8px;padding:10px;box-shadow:inset 0 0 0 2px #685473,0 4px #171528;animation:slideDeck .26s ease-out;font: bold 13px monospace;z-index:4}
+/* Headphone music player, matched to the dashboard's audio panel. */
+body:not([data-mode=play]) #stereo,#stereo [hidden]{display:none!important}
+#stereo{
+  --cyan:#6fd6ff;--line:#2c6179;--muted:#86a3b5;
+  position:fixed;right:16px;bottom:20px;width:min(350px,calc(100vw - 20px));padding:12px;z-index:4;
+  color:#e2f3ff;background:#040e1af2;border:1px solid var(--line);
+  box-shadow:0 0 24px #56d6ff2e,0 10px 30px #0009;
+  font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;animation:slideDeck .26s ease-out
+}
 @keyframes slideDeck{from{opacity:0;transform:translateY(14px)}}
-#stereo button{color:inherit;min-width:0;border:0;box-shadow:none;background:#433852;height:30px;padding:5px 9px;border-radius:4px;transition:background .15s,transform .15s}
-#stereo button:hover{background:#665274;transform:translateY(-1px)}
+#stereo::before,#stereo::after{content:"";position:absolute;width:13px;height:13px;border:2px solid var(--cyan);pointer-events:none}
+#stereo::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+#stereo::after{right:-1px;bottom:-1px;border-left:0;border-top:0}
+#stereo button{
+  min-width:0;height:34px;padding:0 10px;border:1px solid var(--line);border-radius:0;box-shadow:none;
+  color:var(--cyan);background:#56d6ff0d;font:700 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;transition:background .15s,box-shadow .15s
+}
+#stereo button:hover{background:#56d6ff26;box-shadow:0 0 10px #56d6ff40}
+#stereo button:active{transform:translateY(1px)}
 #stereo button:disabled{opacity:.45}
-#stereo #playTune{background:#ffcb57;color:#352238}
-#stereo header,#stereo .controls{display:flex;align-items:center;gap:6px}
+#stereo :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+#stereo svg{width:16px;height:16px;fill:currentColor;display:block;margin:auto}
+
+#stereo .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+#stereo #collapse{width:26px;height:22px;padding:0;border:0;background:none;color:var(--muted)}
+#stereo #collapse:hover{color:var(--cyan);box-shadow:none}
+
+#stereo header{display:flex;align-items:center;gap:12px}
 #stereo header div{min-width:0;flex:1}
-#stereo b,#stereo small{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-#stereo small{color:#82e4cf;margin-top:4px}
-#stereo img{width:48px;height:48px;object-fit:cover;border-radius:4px}
-#stereo input[type=range]{width:100%;height:10px;accent-color:#ffcb57;margin:9px 0}
-#stereo .library{margin-bottom:10px;animation:slideDeck .18s ease-out}
-#stereo select{width:100%;background:#fff3cf;color:#342542;margin:8px 0;height:30px}
-#stereo .controls button:last-child{margin-left:auto}
-#stereo [role=status]{display:block;color:#ffdb96;line-height:1.35}
-#stereo.mini>:not(header),#stereo.mini header div{display:none}
-#stereo.mini{width:auto;padding:5px}
-#stereo.mini img{width:30px;height:30px}
+#stereo #cover{width:72px;height:72px;flex:none;object-fit:cover;border:1px solid var(--line);box-shadow:0 0 14px #56d6ff4d;background:#061321}
+#stereo b,#stereo small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stereo b{font:600 15px/1.35 system-ui,sans-serif}
+#stereo small{margin-top:3px;font-size:11px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+#stereo #album{color:#5f7d90}
+#eq{display:flex;gap:2px;align-items:flex-end;width:26px;height:24px;flex:none}
+#eq i{flex:1;height:20%;background:var(--cyan);box-shadow:0 0 6px #56d6ff80}
+#stereo.playing #eq i{animation:eq .9s ease-in-out infinite}
+#stereo #eq i:nth-child(2){animation-delay:-.3s}
+#stereo #eq i:nth-child(3){animation-delay:-.6s}
+#stereo #eq i:nth-child(4){animation-delay:-.15s}
+@keyframes eq{0%,100%{height:20%}50%{height:100%}}
+
+#stereo .seek,#stereo .volume{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+#stereo .volume{letter-spacing:.1em;text-transform:uppercase}
+#stereo input[type=range]{flex:1;min-width:0;height:14px;margin:0;accent-color:var(--cyan);cursor:pointer}
+#stereo input[type=range]:disabled{opacity:.4;cursor:default}
+#stereo .controls{display:grid;grid-template-columns:1fr 1fr 1.4fr 1fr 1fr;gap:6px;margin-top:8px}
+#stereo #playTune{background:var(--cyan);color:#04111d}
+#stereo #playTune:hover{background:#a5e6ff}
+#stereo:not(.playing) #playTune .hold,#stereo.playing #playTune .go{display:none}
+#stereo #shuffleTune,#stereo #repeatTune{position:relative;color:#5f7d90}
+#stereo #shuffleTune[aria-pressed=true],#stereo #repeatTune:is([data-mode=all],[data-mode=one]){color:var(--cyan);background:#56d6ff2b;border-color:var(--cyan)}
+#repeatTune sup{display:none;position:absolute;right:5px;top:4px;font-size:9px;line-height:1}
+#repeatTune[data-mode=one] sup{display:block}
+
+#stereo .library{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#stereo #appleConnect{flex:1}
+#stereo select{flex:1 1 100px;min-width:0;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:0;background:#04101c;color:#e2f3ff;font:500 12px ui-monospace,SFMono-Regular,Menlo,monospace}
+#stereo [role=status]:not(:empty){display:block;margin-top:8px;color:#ffcf77}
+
+/* Shuffle, repeat, volume and playlists need the local Music app. */
+#stereo:not(.bridge) :is(#shuffleTune,#repeatTune,#playList,#shuffleList,.volume){display:none}
+#stereo:not(.bridge) .controls{grid-template-columns:1fr 1.4fr 1fr}
+#stereo:not(.bridge,.embed) select:empty,#stereo.embed :is(.seek,.controls,select,#eq){display:none}
+#stereo #appleForm:not([hidden]){display:flex;gap:6px;flex-basis:100%}
+#stereo #appleLink{min-width:0;flex:1;padding:6px 8px;border:1px solid var(--line);border-radius:0;background:#04101c;color:#e2f3ff;font:13px system-ui;user-select:text;-webkit-user-select:text;touch-action:auto}
+#stereo iframe{display:block;width:100%;margin-top:10px;border:0;border-radius:10px}
+#stereo:has(iframe) header{display:none}
+
+#stereo.mini{width:min(290px,calc(100vw - 20px))}
+#stereo.mini>:not(.bar,header){display:none}
+#stereo.mini #cover{width:44px;height:44px}
+#stereo.mini #album{display:none}
+
 @media(max-width:1100px),(pointer:coarse){#stereo{bottom:112px;right:10px}}
 @media(max-height:520px){#stereo{bottom:auto;top:8px;max-height:86vh;overflow:auto;touch-action:pan-y}}
-@media(prefers-reduced-motion:reduce){#stereo,#stereo .library{animation:none}}
-#stereo:has(#appleForm):not(.mini){width:min(354px,90vw);max-height:calc(100dvh - 150px);overflow:auto}
-#stereo:has(#appleForm) .library{margin:10px 0 0}
-#stereo #appleForm:not([hidden]){display:flex;gap:4px;margin-block:8px}
-#stereo #appleLink{min-width:0;flex:1;background:#fff3cf;color:#342542;border:0;border-radius:4px;padding:6px;font:13px system-ui}
-#stereo #appleConnect{background:#ffcb57;color:#352238}
-#stereo iframe{width:100%;border:0;margin-top:10px;border-radius:10px;background:#191521;animation:slideDeck .22s ease-out}
-#stereo #appleLink{user-select:text;-webkit-user-select:text;touch-action:auto}
-/* Compact Apple Music player styled to match the supplied reference. */
-#stereo:has(iframe){width:min(700px,calc(100vw - 32px));right:16px;bottom:16px;padding:24px;border:2px solid #164d60;border-radius:0;background:#03111f;color:#d4efff;box-shadow:inset 0 0 0 1px #0a2736,0 0 24px #34d9ff22;font:600 16px ui-monospace,SFMono-Regular,Menlo,monospace}
-#stereo:has(iframe)::before,#stereo:has(iframe)::after{content:"";position:absolute;width:24px;height:24px;pointer-events:none}
-#stereo:has(iframe)::before{left:0;top:0;border-left:4px solid #42dcff;border-top:4px solid #42dcff}
-#stereo:has(iframe)::after{right:0;bottom:0;border-right:4px solid #42dcff;border-bottom:4px solid #42dcff}
-#stereo:has(iframe) header{gap:24px;color:#8baec2;letter-spacing:.14em;text-transform:uppercase;font-size:14px}
-#stereo:has(iframe) header img{width:128px;height:128px;border:2px solid #27708a;border-radius:0;box-shadow:0 0 20px #41dfff25}
-#stereo:has(iframe) header div{flex:1}
-#stereo:has(iframe) header b{color:#d9f1ff;font:700 27px system-ui,sans-serif;letter-spacing:0;text-transform:none}
-#stereo:has(iframe) header small{color:#83aabd;font-size:17px;letter-spacing:.05em}
-#stereo:has(iframe) iframe{height:64px!important;margin:16px 0 0;border-radius:0}
-#stereo:has(iframe) #stopApple,#stereo:has(iframe) #gameMusic,#stereo:has(iframe) #collapse{background:transparent;border:1px solid #27708a;border-radius:0;color:#4ed8ff;text-transform:uppercase;letter-spacing:.1em}
-@media(max-width:600px){#stereo:has(iframe){right:8px;bottom:8px;width:calc(100vw - 16px);padding:14px}#stereo:has(iframe) header img{width:76px;height:76px}#stereo:has(iframe) header b{font-size:20px}}
+@media(prefers-reduced-motion:reduce){#stereo,#stereo.playing #eq i{animation:none}#stereo.playing #eq i{height:70%}}
