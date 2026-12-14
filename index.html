@@ -1,0 +1,845 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Pixelcrafter</title>
+<meta name="apple-music-token" content="">
+<link rel="stylesheet" href="player.css">
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none}
+body{margin:0;background:#42bed4;color:#24334b;font: bold 16px ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden}
+canvas{width:100%;height:100%;position:fixed;image-rendering:pixelated}
+#balance{position:fixed;left:4%;top:max(20px,env(safe-area-inset-top));width:auto;height:42px;pointer-events:none}
+footer{position:fixed;left:4%;right:4%;bottom:max(24px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;align-items:center;pointer-events:none}
+button{font:inherit;color:inherit;border:3px solid #26354a;border-radius:24px;pointer-events:auto;padding:10px;min-width:75px;height:62px;cursor:pointer;background:#ffcc45;box-shadow:0 4px #26354a,inset 0 -5px #ef922e}
+button:active{transform:translateY(3px);box-shadow:0 1px #26354a}
+#jump{background:#fff6da;box-shadow:0 4px #26354a,inset 0 -5px #ecd4a8}
+@media(pointer:fine) and (hover:hover){footer{display:none}}
+#pad{border:3px solid #fff9;box-shadow:0 0 0 3px #24334b55;background:#16385844;width:108px;height:108px;border-radius:50%;display:grid;place-items:center;pointer-events:auto}
+#stick{width:51px;height:51px;background:#fff6daed;border:3px solid #26354a;border-radius:50%;box-shadow:0 4px #26354a}
+@media(max-height:500px){#pad{width:82px;height:82px}footer{bottom:12px}}
+
+body:not([data-mode="play"]) :is(footer,#balance,#pause),
+body:not([data-mode="title"]) nav,
+body:not([data-mode="picker"]) #picker,
+body:not([data-mode="slots"]) #slots,
+body:not([data-mode="settings"]) #settings,
+body:not([data-mode="exit"]) #return{display:none}
+nav{position:fixed;top:72%;left:50%;transform:translate(-50%,-50%);display:flex;gap:clamp(10px,2vw,32px);animation:arrive .25s .7s both}
+@keyframes arrive{from{opacity:0;top:76%}}
+nav button,.panel,#return,.panel button{
+  border:4px solid #502f39;border-radius:4px;background:#ffe8ad;color:#633737;
+  box-shadow:0 5px #502f39,inset 0 0 0 3px #b96a3d,inset 0 0 0 6px #ffc575,inset 0 0 0 8px #de9553;
+}
+nav button{padding:5px;width:min(27vw,24vh,180px);height:auto;min-width:0}
+nav canvas{position:static;display:block;width:100%;height:auto}
+nav button:disabled{filter:saturate(.35) brightness(.82);cursor:default}
+nav button:enabled:hover,.panel button:hover,#return:hover{background:#fff6cb;transform:translateY(-4px)}
+nav button:enabled:active{transform:translateY(3px)}
+.panel,#return{position:fixed;left:50%;top:50%;translate:-50% -50%;text-align:center;padding:24px;min-width:240px}
+.panel{box-shadow:0 0 0 100vmax #16203888,inset 0 0 0 6px #e59850}
+.panel h2{margin:0 0 12px}
+.panel button{display:block;width:100%;margin-top:14px;height:50px}
+#slots{width:min(340px,92vw);max-height:96dvh;overflow:auto;touch-action:pan-y}
+#slots button{touch-action:pan-y}
+#slots .slot{display:flex;align-items:center;justify-content:space-between;padding:0 20px}
+.slot strong{display:flex;align-items:center;gap:8px;font:900 19px monospace}
+.slot strong::before{content:"";width:12px;height:14px;background:#ffc329;border:2px solid #91472a;box-shadow:inset 3px 2px #fff493,0 2px #91472a;border-radius:42%}
+.slot-person{display:flex;align-items:center;gap:8px;min-width:0;text-align:left}
+.slot-person canvas.face{position:static;width:34px;height:38px;image-rendering:pixelated}
+.slot-person .symbol{width:20px;height:20px;flex:none;filter:none}
+.slot-name{max-width:125px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:900 16px monospace}
+@media(max-height:370px){#slots{padding:12px 18px}#slots button{margin-top:6px;height:42px}#slots h2{margin:0;font-size:18px}}
+#pause{display:none;position:fixed;right:16px;top:18px;height:42px;min-width:42px;border-radius:10px;padding:4px}
+@media(pointer:coarse){#pause{display:block}}
+@media(orientation:portrait){nav{top:60%}nav button{padding:2px;border-width:3px}}
+
+.pixel{position:static;width:auto;height:14px;max-width:100%;vertical-align:middle}
+h2 .pixel{height:21px}
+#settings{width:min(340px,94vw)}
+#picker{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px}
+#cast{display:flex;width:min(590px,98vw);justify-content:space-evenly}
+#cast button{background:none;border:0;box-shadow:none;height:auto;width:33%;padding:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+.symbol{position:static;width:min(64px,14vw,11vh);height:auto;filter:drop-shadow(0 3px 0 #24334b66)}
+.sprite{position:static;width:auto;max-width:100%;height:min(30vh,34vw,220px);object-fit:contain;filter:drop-shadow(0 5px 0 #00000066)}
+#cast:has(button:hover) button:not(:hover){opacity:.55}
+#cast span{background:#fff1bc;padding:6px;border:3px solid #633737;color:#633737}
+#cast button:hover span{background:#ffcb32}
+#dialogue{position:static;translate:none;width:min(94vw,550px);box-shadow:0 4px #502f39,inset 0 0 0 6px #de9553;line-height:1.55;padding:18px}
+#dialogue p{margin:4px 0}
+#picker button:not(#cast button),#jump,#pause{background:#ffe8ad;border:3px solid #502f39;border-radius:3px;box-shadow:0 4px #502f39,inset 0 0 0 3px #e59850;height:44px;padding:8px 16px}
+#pause{padding:4px}
+#picker:has(#welcome:not([hidden])) #cast{display:none}
+#picker:has(#nameStep:not([hidden])) #cast{position:relative;min-height:min(30vh,34vw,220px)}
+#cast.picked button:not(.chosen){visibility:hidden}
+#cast.picked button.chosen{position:absolute;left:50%;top:0;transform:translateX(-50%) scale(1.12);width:33%;}
+#nameStep input{width:min(290px,76vw);height:46px;padding:8px 12px;border:3px solid #633737;border-radius:2px;background:#fff6da;color:#24334b;font:bold 18px monospace;user-select:text;-webkit-user-select:text;touch-action:auto}
+#nameError{min-height:1.4em;color:#a43948}
+@media(max-width:440px){#picker .pixel{height:10.5px}#cast span{padding:4px}}
+@media(max-height:470px){#picker{gap:6px}#dialogue{padding:11px}#dialogue p{margin:0}#cast button{gap:3px}.sprite{height:23vh}}
+#hud{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;width:min(94vw,486px);pointer-events:none}
+#hud canvas{position:static;height:auto;display:block}
+#vitals{width:45%;margin-bottom:6px}
+#hotbar{pointer-events:auto;cursor:pointer}
+@media(pointer:coarse) and (max-width:780px) and (orientation:portrait){footer{bottom:calc(20vw + 24px)}}
+@media(pointer:coarse) and (orientation:landscape){#hud{width:min(58vw,520px)}}
+body:not([data-mode="play"]) #hud,body:not([data-mode="dead"]) #dead{display:none}
+body:not([data-mode="trade"]) #trade{display:none}
+#trade,#settings{width:min(410px,96vw);max-height:96dvh;overflow:auto;touch-action:pan-y}
+#trade *,#settings *{touch-action:pan-y}
+#trade button{margin:6px 0;height:43px;padding:10px 16px}
+#trade button:disabled{opacity:.63;cursor:default}
+#adminTabs:not([hidden]),#categories{display:flex;gap:5px}
+#trade #adminTabs button,#trade #categories button{min-width:0;padding:6px;height:38px}
+#trade button[aria-pressed=true]{background:#ffcb51;box-shadow:inset 0 -4px #de8745}
+#trade.catalog{width:min(96vw,580px);background:#c9cad4;box-shadow:0 0 0 100vmax #16203888,inset 0 0 0 5px #f3f3ef}
+#trade #categories .pixel{height:auto;max-height:11px;max-width:95%}
+#catalogGrid{display:grid;grid-template-columns:repeat(9,1fr);background:#171728;gap:2px;padding:3px}
+#trade #catalogGrid button{height:auto;aspect-ratio:1;margin:0;padding:0;min-width:0;border:0;border-radius:0;background:#352b40;box-shadow:inset 2px 2px #161325,inset -2px -2px #746b80}
+#trade #catalogGrid button:is(:hover,:focus-visible){transform:none;background:#584967;outline:2px solid #ffcd53;outline-offset:-2px}
+#catalogGrid canvas{position:static;display:block;width:100%;height:auto}
+#itemName{display:block;height:26px;font:bold 15px/26px monospace;color:#352b40}
+#trade #closeTrade{background:#ffd16a}
+@media(max-width:450px){#trade{padding:16px}#trade .pixel{height:11px}}
+body:not([data-mode="inventory"]) #inventory{display:none}
+#inventory{--cell:min(9.9vw,9.7dvh,60px);position:fixed;inset:0;background:#0b0b1c99;display:grid;place-items:center}
+#pack{position:relative;background:#c8cad0;border:4px solid #171728;box-shadow:inset 4px 4px #fff,inset -4px -4px #737580,0 6px #16132980;padding:calc(var(--cell)*.33);color:#25233b}
+#pack button,#portrait{display:grid;place-items:center;border:0;border-radius:0;min-width:0;padding:0;width:var(--cell);height:var(--cell);background:#858793;box-shadow:inset 3px 3px #414152,inset -3px -3px #f6f4f0}
+#pack button:hover,#pack button:focus-visible{background:#b1b9ca}
+#pack button.chosen{background:#fde288;box-shadow:inset 0 0 0 3px #c87837}
+#pack button.equipped{background:#679b90}
+#pack canvas{position:static;width:92%;height:92%;pointer-events:none}
+#pack .pixel{width:auto;height:min(2.9vw,2.8vh,16px);max-width:100%}
+#topRow,#craftRow,#belt{display:flex;align-items:center}
+#portrait{width:calc(var(--cell)*3);height:calc(var(--cell)*4);background:linear-gradient(#15233c,#384568);overflow:hidden}
+#portrait canvas{width:100%;height:auto}
+#crafting{margin-left:calc(var(--cell)*.86);display:grid;gap:calc(var(--cell)*.16)}
+#craftRow{gap:calc(var(--cell)*.32);font-size:calc(var(--cell)*.46)}
+#craftGrid,#storage{display:grid;grid-template-columns:repeat(2,var(--cell))}
+#storage{margin-top:calc(var(--cell)*.28);grid-template-columns:repeat(9,var(--cell))}
+#belt{margin-top:calc(var(--cell)*.19)}
+#pack #closePack{position:absolute;right:calc(var(--cell)*.2);top:calc(var(--cell)*.2);height:calc(var(--cell)*.55);width:calc(var(--cell)*.55);font-size:calc(var(--cell)*.4);background:none;box-shadow:none}
+#pack #book{height:calc(var(--cell)*.72);width:calc(var(--cell)*.82);background:#a8b4b7}
+#pack #book canvas{width:70%}
+#pack button[data-tip]{position:relative}
+#pack button[data-tip]:not([data-tip=""]):is(:hover,:focus-visible,:active)::after{
+  content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);
+  z-index:2;background:#17152c;color:white;padding:4px 7px;font:bold 13px monospace;white-space:nowrap;pointer-events:none
+}
+#recipes{z-index:3}
+#recipes{position:absolute;inset:4%;background:#222139f7;padding:5%;color:white;font:bold min(3.3vw,3.4vh,19px)/1.45 monospace}
+#pack #recipes button{display:flex;align-items:center;justify-content:center;gap:1em;margin-top:3%;width:100%;height:calc(var(--cell)*1.14);color:white;background:#46526b;font:inherit;line-height:1.1}
+#pack #recipes button:hover{background:#5a7190}
+#pack button{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+#portrait{grid-template-columns:minmax(0,1fr)}
+#pack.atTable :is(#gear,#portrait){display:none}
+#pack.atTable #craftGrid{grid-template-columns:repeat(3,var(--cell))}
+#pack.atTable #crafting{position:relative;margin-left:calc(var(--cell)*1.35)}
+#pack.atTable #book{position:absolute;right:calc(100% + var(--cell)*.25);top:45%;height:var(--cell);width:var(--cell)}
+#pack.atTable #craftRow{gap:calc(var(--cell)*.5);font-size:calc(var(--cell)*.85)}
+#pack.atTable #result{width:calc(var(--cell)*1.45);height:calc(var(--cell)*1.45)}
+#pack:not(.atTable) #storageTitle{display:none}
+#storageTitle{display:block;margin-top:calc(var(--cell)*.14)}
+#pack.atTable #storage{margin-top:4px}
+#pack #recipes{overflow:auto;touch-action:pan-y}
+#pack #recipes button{height:calc(var(--cell)*1.05);margin-top:2%;touch-action:pan-y}
+#pack:not(.atTable) #shieldRecipe{display:none}
+#pack #shieldRecipe{height:calc(var(--cell)*1.5)}
+#settings .audio{display:flex;justify-content:space-evenly;margin:16px 0}
+.audio label{display:grid;justify-items:center;gap:10px}
+#settings .dial{appearance:none;-webkit-appearance:none;width:62px;height:62px;cursor:ew-resize;touch-action:none;border:4px solid #502f39;border-radius:50%;box-shadow:0 3px #995431;background:radial-gradient(circle,#352b40 55%,transparent 57%),conic-gradient(from 225deg,#ffbb27 var(--angle),#895b49 var(--angle) 270deg,#ffe8ad 270deg)}
+.dial::-webkit-slider-thumb{appearance:none;width:1px;height:1px;opacity:0}
+.dial::-moz-range-thumb{opacity:0}
+.dial:focus-visible{outline:3px solid #368fc1}
+.audio output{font:bold 14px monospace}
+#pack button.tool-cell{background:#352b40}
+#pack button.tool-cell:is(.chosen,.equipped){box-shadow:inset 0 0 0 3px #ffe36b}
+#pack button.tool-cell:hover{background:#493c56}
+#atlas{border:4px solid #502f39;background:#ffe8ad;padding:8px;box-shadow:0 5px #502f39}
+#atlas::backdrop{background:#16203899}
+#atlas canvas{display:block;position:static;width:min(85vw,88vh,720px);height:auto;cursor:pointer}
+#speech{position:fixed;left:50%;bottom:5%;transform:translateX(-50%);width:min(94vw,610px);height:auto;padding:14px 18px;text-align:left;background:#fff3ca;border:4px solid #583744;border-radius:4px;box-shadow:0 4px #583744,inset 0 0 0 3px #e5a454}
+#speech span{display:block}
+#speaker{margin-bottom:9px}
+#speaker canvas{height:15px}
+#sentence canvas{height:auto;max-height:14px;width:auto;max-width:94%}
+#speech::after{content:'▼';position:absolute;right:10px;bottom:9px;color:#a75b3d}
+</style>
+<body data-mode="title">
+<canvas></canvas>
+<canvas id="balance" height="14" role="img"></canvas>
+<div id="hud">
+  <canvas id="vitals" width="120" height="9" role="img"></canvas>
+  <canvas id="hotbar" width="324" height="38" aria-label="Tools and inventory"></canvas>
+</div>
+<section class="panel" id="dead">
+  <h2>You died</h2>
+  <button id="respawn">Respawn</button>
+</section>
+<footer>
+  <div id="pad"><div id="stick"></div></div>
+  <button id="jump">Jump</button>
+</footer>
+<nav aria-label="Pixelcrafter">
+  <button id="new" aria-label="New"><canvas width="60" height="42"></canvas></button>
+  <button id="load" aria-label="Load"><canvas width="60" height="42"></canvas></button>
+  <button id="exit" aria-label="Exit"><canvas width="60" height="42"></canvas></button>
+</nav>
+<button id="pause" aria-label="Settings">Ⅱ</button>
+<section id="picker">
+  <div id="cast">
+    <button id="girl"><canvas class="sprite" width="40" height="44"></canvas><span>Girl</span></button>
+    <button id="boy"><canvas class="sprite" width="40" height="44"></canvas><span>Boy</span></button>
+    <button id="other"><canvas class="sprite" width="40" height="44"></canvas><span>Neither / IDK</span></button>
+  </div>
+  <div class="panel" id="dialogue">
+    <p id="question">Who are you?</p>
+    <div id="nameStep" hidden>
+      <p id="namePrompt">What's your name?</p>
+      <input id="playerName" type="text" maxlength="16" autocomplete="nickname" aria-label="Your name" placeholder="Your name">
+      <p id="nameError"></p>
+      <button id="nameContinue">Continue</button>
+    </div>
+    <div id="welcome" hidden>
+      <p>Genderfluid, genderless, trans,</p>
+      <p>nonbinary, agender, bigender,</p>
+      <p>third gender, questioning...</p>
+      <p>Not sure?</p>
+      <p>Gender is fucking stupid</p>
+      <p>anyways, take your time.</p>
+      <p>Whoever you are, I love you!</p>
+      <button id="continue">Let's go!</button>
+    </div>
+  </div>
+  <button id="cancel">Back</button>
+</section>
+<section class="panel" id="slots">
+  <h2 id="slotTitle"></h2>
+  <div id="slotList"></div>
+  <button id="back">Back</button>
+</section>
+<section class="panel" id="trade">
+  <h2 id="tradeTitle"></h2>
+  <div id="adminTabs" hidden><button id="worldTab">World</button><button id="creativeTab">Creative</button></div>
+  <div id="creative" hidden>
+    <div id="categories"></div>
+    <div id="catalogGrid"></div>
+    <output id="itemName"></output>
+  </div>
+  <div id="stock"></div>
+  <button id="closeTrade">Done</button>
+</section>
+<section class="panel" id="settings">
+  <h2>Settings</h2>
+  <div class="audio">
+    <label><span>Music</span><input class="dial" id="music" type="range" value="48" aria-label="Music"><output></output></label>
+    <label><span>Effects</span><input class="dial" id="effects" type="range" value="70" aria-label="Effects"><output></output></label>
+  </div>
+  <button id="resume">Resume</button>
+  <button id="bag">Bag</button>
+  <button id="admin">Admin</button>
+  <button id="menu">Save &amp; exit</button>
+</section>
+<button id="return">Return to title</button>
+<section id="inventory" aria-label="Inventory">
+  <div id="pack">
+
+    <button id="closePack" aria-label="Close inventory">×</button>
+    <div id="topRow">
+      <div id="gear"></div>
+      <div id="portrait"><canvas id="avatar" width="58" height="76"></canvas></div>
+      <div id="crafting">
+        <span id="craftTitle">Crafting</span>
+        <div id="craftRow"><div id="craftGrid"></div>➜<button id="result" aria-label="Craft"></button></div>
+        <button id="book" aria-label="Recipes"><canvas width="20" height="16"></canvas></button>
+      </div>
+    </div>
+    <span id="storageTitle">Inventory</span>
+    <div id="storage"></div>
+    <div id="belt"></div>
+    <div id="recipes" hidden>
+      Recipes
+      <button><span>■ ■<br>■ ·</span> Axe</button>
+      <button><span>■ ■<br>· ■</span> Pickaxe</button>
+      <button><span>■ ■<br>· ·</span> Sword</button>
+      <button><span>■ ■<br>■ ■</span> Table (4 wood)</button>
+      <button id="shieldRecipe"><span>■ ■ ■<br>· ■ ·<br>· ■ ·</span> Shield (5 wood)</button>
+      <button><span>■ Coal<br>■ Wood</span> Torch</button>
+      <button>Map (1 wood)</button>
+      <button><span>· · ■<br>· ■ ·<br>■ · ·</span> Fishing pole (3 wood)</button>
+      <button>Headphones (Iron · Diamond · Iron)</button>
+      <button id="hideRecipes">Back</button>
+    </div>
+  </div>
+</section>
+<script>
+const $=id=>document.getElementById(id)
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+let W,H
+let zoom=1
+const maxZoom=2.5
+function cameraOffset(){
+  const closeUp=Math.max(0,(zoom-1)/(maxZoom-1))
+  return {
+    x:Math.round(W/2)-Math.round(player.x),
+    y:Math.round(H/2+17.5*closeUp)-Math.round(player.y)
+  }
+}
+function worldPoint(clientX,clientY){
+  const camera=cameraOffset()
+  return {x:clientX*W/innerWidth-camera.x,y:clientY*H/innerHeight-camera.y}
+}
+function resize(){
+  const base=Math.max(1.4,Math.min(innerWidth/232,innerHeight/220,3.5))
+  const scale=base*zoom
+  W=canvas.width=Math.round(innerWidth/scale)
+  H=canvas.height=Math.round(innerHeight/scale)
+}
+onresize=resize
+resize()
+addEventListener('wheel',event=>{
+  if(mode!=='play'||event.ctrlKey||event.metaKey)return
+  event.preventDefault()
+  const unit=event.deltaMode===1?16:event.deltaMode===2?innerHeight:1
+  const next=Math.max(.5,Math.min(maxZoom,zoom*Math.exp(-event.deltaY*unit*.0015)))
+  if(next!==zoom){
+    zoom=next
+    resize()
+  }
+},{passive:false})
+const ink='#29384b',cream='#fff3ca',wood='#904931',gold='#ffcb32'
+function rect(x,y,w,h,c){
+  ctx.fillStyle=c
+  ctx.fillRect(Math.round(x),Math.round(y),w,h)
+}
+function oval(x,y,w,h,c){
+  for(let i=-h;i<=h;i++){
+    const half=Math.round(w*Math.sqrt(1-i*i/(h+.4)**2))
+    rect(x-half,y+i,half*2+1,1,c)
+  }
+}
+let seed=47
+function random(){
+  seed=seed*16807%2147483647
+  return seed/2147483647
+}
+const player={x:0,y:0,face:1}
+const state={cash:0,boots:0,stand:0,ready:{}}
+
+let time=0
+const digits=[
+  [14,27,27,27,27,27,14], [4,12,28,12,12,12,30],
+  [30,3,3,14,24,24,31], [30,3,3,14,3,3,30],
+  [6,14,30,27,31,3,3], [31,24,24,30,3,3,30],
+  [14,24,24,30,27,27,14], [31,3,6,6,12,12,12],
+  [14,27,27,14,27,27,14], [14,27,27,15,3,3,14]
+]
+function update(){
+  const counter=$('balance')
+  const amount='$'+state.cash
+  counter.width=17+amount.length*8
+  counter.setAttribute('aria-label',amount)
+  const pen=counter.getContext('2d')
+  const widths=[6,10,12,12,12,12,12,12,12,12,10,6]
+  widths.forEach((width,y)=>{
+    pen.fillStyle=ink
+    pen.fillRect(7-width/2,y+1,width,2)
+    pen.fillStyle=gold
+    pen.fillRect(8-width/2,y+1,width-2,1)
+  })
+  pen.fillStyle='#fffcac'
+  pen.fillRect(4,3,2,5)
+  pen.fillStyle='#cd7023'
+  pen.fillRect(8,4,2,6)
+  for(const outline of [true,false]){
+    pen.fillStyle=outline?ink:'#fffbe6'
+    Array.from(amount).forEach((digit,index)=>{
+      (digit==="$"?[4,15,20,14,5,30,4]:digits[digit]).forEach((row,y)=>{
+        for(let x=0;x<5;x++){
+          if(row & (16>>x)){
+            const left=17+8*index+x
+            if(outline)pen.fillRect(left-1,y+2,3,4)
+            else pen.fillRect(left,y+3,1,1)
+          }
+        }
+      })
+    })
+  }
+  save()
+}
+const objects=[],homes=[],coins=[]
+function add(kind,x,y,w=0,h=0){
+  const obj={kind,x,y,w,h,id:x+','+y}
+  objects.push(obj)
+  return obj
+}
+for(const [x,y,roof,light] of [
+  [151,-85,'#3566a5','#639fde'],[-278,144,'#a94736','#ef7551'],
+  [248,192,'#7156aa','#a987dd'],[-210,-249,'#217e78','#4bc596'],
+  [-130,144,'#b95678','#ff9eb2'],[-360,-249,'#436783','#83b9cb'],
+  [-164,-105,'#ae652d','#ffc354'],[323,-85,'#427349','#95c557'],
+  [180,-249,'#924881','#e28ac1'],[330,320,'#317e9c','#70d3e1'],
+  [-187,320,'#984f37','#ec9360'],[-365,320,'#764e92','#ba8ede'],
+  [136,192,'#277559','#58c78a'],[-320,-65,'#ac4549','#ff8882']
+]){
+  homes.push(Object.assign(add('house',x,y,29,19),{roof,light}))
+}
+for(const [x,y] of [[-104,-64],[95,78],[-204,94],[260,-80],[-320,-130],[78,-196],[287,-216],[-98,231],[-248,253],[163,255],[354,98],[-352,71],[57,303],[-58,-299]]){
+  add('tree',x,y,7,5)
+}
+for(const [x,y] of [[32,0],[58,0],[84,0],[-72,0],[-98,0],[0,60],[0,86],[0,112],[0,-78],[0,-104],[222,0],[248,0],[-292,0],[-318,0],[0,272],[0,298],[0,-260],[0,-286],[190,212],[-160,164],[-100,-226],[92,-64]]){
+  coins.push(add('coin',x,y))
+}
+const land=document.createElement('canvas')
+land.width=960
+land.height=800
+const bg=land.getContext('2d')
+bg.translate(480,400)
+function tile(x,y,w,h,c){
+  bg.fillStyle=c
+  bg.fillRect(x,y,w,h)
+}
+function path(x,y,w,h){
+  tile(x,y,w,h,'#f4d18a')
+  for(let i=0;i<w*h/65;i++){
+    tile(x+Math.floor(random()*w),y+Math.floor(random()*h),3,2,i%2?'#eabe77':'#ffe2a1')
+  }
+}
+path(-390,-16,780,32)
+path(-15,-330,30,660)
+for(const house of homes){
+  path(house.x-11,house.y,22,27)
+  path(Math.min(house.x,0),house.y+13,Math.abs(house.x),18)
+}
+function apple(x,y){
+  oval(x,y,4,4,'#993537')
+  oval(x,y-1,3,3,'#ff5241')
+  rect(x-2,y-2,2,2,'#ffbf88')
+  rect(x,y-6,2,3,wood)
+  rect(x+2,y-6,3,2,'#429344')
+}
+function tree(){
+  rect(-6,-21,13,22,wood)
+  rect(-3,-18,5,18,'#d08146')
+  for(const [x,y,r] of [[0,-22,21],[-11,-28,14],[12,-29,14],[0,-42,17]]){
+    oval(x,y,r,r-4,'#21654d')
+    oval(x,y-2,r-1,r-5,'#33954f')
+    oval(x-2,y-5,r-4,r-8,'#65bb46')
+    rect(x-6,y-r+5,6,3,'#a1dc55')
+  }
+}
+function building(o){
+  rect(-29,-36,58,36,wood)
+  rect(-26,-33,52,29,'#ffdf9c')
+  rect(13,-62,9,22,wood)
+  for(let i=0;i<7;i++){
+    rect(-22-i*2,-60+i*4,44+i*4,6,o.roof)
+    rect(-21-i*2,-60+i*4,42+i*4,2,o.light)
+  }
+  rect(-35,-32,70,4,wood)
+  rect(-8,-23,16,23,wood)
+  rect(-5,-20,10,20,'#d27e42')
+  rect(2,-11,2,2,gold)
+  for(let x of [-21,12]){
+    rect(x-2,-21,14,14,wood)
+    rect(x,-19,10,10,'#7cd9e6')
+    rect(x+4,-19,2,10,cream)
+    rect(x,-15,10,2,cream)
+  }
+}
+let height=0,verticalSpeed=0,sprinting=false
+function jump(){
+  if(state.house)return
+  if(underground())return caveJump()
+  if(height===0)verticalSpeed=165
+}
+let walking=false
+function hero(ctx,style,step,face){
+  const ink='#000000'
+  function rect(x,y,w,h,color){
+    ctx.fillStyle=color
+    ctx.fillRect(x,y,w,h)
+  }
+  ctx.scale(face,1)
+  const hoodie=style==='other'
+  const hands='#ffb678'
+  const skin='#ffc685'
+  const girl=style==='girl'
+  const bob=Math.abs(step)
+  if(girl){
+    ctx.translate(0,-bob)
+    for(const side of [-1,1]){
+      const swing=Math.round(step*.7)
+      const lift=Math.max(0,step*side)
+      const x=side*10+swing
+      rect(side*10-3,-30,7,14,ink)
+      rect(x-5,-22-lift,10,12,ink)
+      rect(x+swing-4,-15-lift,8,8,ink)
+      rect(side*10-2,-29,5,13,'#874332')
+      rect(x-4,-21-lift,8,10,'#874332')
+      rect(x+swing-3,-14-lift,6,6,'#874332')
+      rect(x-3,-19-lift,2,6,'#bd6840')
+      rect(x+swing-2,-12-lift,2,3,'#bd6840')
+    }
+    ctx.translate(0,bob)
+  }
+  rect(-7,-7-bob,6,7+bob+step,ink)
+  rect(2,-7-bob,6,7+bob-step,ink)
+  ctx.translate(0,-bob)
+  rect(-9,-16,18,11,ink)
+  rect(-11,-15,6,8,hands)
+  rect(6,-15,5,8,hands)
+  const shirt=girl?'#ffffff':hoodie?'#202025':'#3679c7'
+  rect(-7,-16,14,9,shirt)
+  if(girl){
+    rect(-8,-11,16,5,ink)
+    rect(-10,-8,20,3,ink)
+    rect(-7,-10,14,4,'#f05979')
+    rect(-9,-8,18,2,'#ff7990')
+  }else if(hoodie){
+    rect(-11,-15,22,5,'#141419')
+    rect(-10,-15,20,3,'#38383e')
+    rect(-5,-9,10,2,'#101014')
+  }else{
+    rect(-4,-15,8,6,'#68baff')
+  }
+  // All three heads share the same crown, jaw and eye line.
+  rect(-8,-35,16,7,ink)
+  rect(-10,-33,20,19,ink)
+  rect(-6,-26,16,11,skin)
+  rect(-2,-23,2,4,ink)
+  rect(6,-23,2,4,ink)
+  if(hoodie){
+    const hair='#54302b'
+    rect(-7,-34,13,6,hair)
+    rect(-9,-32,18,6,hair)
+    rect(-9,-27,4,8,hair)
+    rect(-6,-27,5,3,hair)
+    rect(-1,-27,4,2,hair)
+    rect(7,-27,3,2,hair)
+    rect(-6,-32,9,2,'#895337')
+    rect(-8,-30,5,2,'#895337')
+    rect(-5,-20,2,3,hands)
+    return
+  }
+  if(girl){
+    rect(-10,-33,20,8,ink)
+    rect(-8,-35,16,7,ink)
+    rect(-7,-34,14,7,'#a85636')
+    rect(-10,-31,20,6,'#85402e')
+    rect(-9,-27,5,8,'#85402e')
+    rect(-5,-26,5,3,'#85402e')
+    rect(-5,-32,7,2,'#d8844d')
+    rect(-5,-19,3,2,'#f58c76')
+    rect(7,-19,3,2,'#f58c76')
+    return
+  }
+  rect(-8,-31,17,5,'#f44e37')
+  rect(-6,-33,12,4,'#ff7151')
+  rect(-1,-28,15,3,'#b33232')
+  rect(-1,-32,4,4,cream)
+}
+function ready(o){return !(state.ready[o.id]>Date.now())}
+function draw(o){
+  if(o.kind==='tree'&&state.felled[o.id]&&fall?.tree!==o)return
+  if(fall&&o.source===fall.tree.id)return
+  if(o.kind==='coin'&&!ready(o))return
+  ctx.save()
+  ctx.translate(Math.round(o.x),Math.round(o.y))
+  oval(0,0,o===player?11:o.kind==='tree'?21:o.w||6,o.h?6:3,o===player?'#00000066':'#264f482f')
+  if(o===player){
+    ctx.translate(0,-Math.round(height))
+    const step=height>0?3:walking?Math.round(Math.sin(time*(sprinting?24:16))*2):0
+    if(hurt>0&&Math.floor(hurt*12)%2)ctx.globalAlpha=.48
+    if(hurt>1)ctx.translate(Math.round(3*Math.sin(hurt*60)),0)
+    if(heldTarget?.kind==='tree')ctx.translate(Math.round(player.face*swingReach()),0)
+    if(riding){drawRider();ctx.restore();return}
+    hero(ctx,state.style,step,player.face)
+    if(state.wearing)headphones(ctx,0,0,true)
+    if(blocking){
+      const lift=Math.round(7*guardPose)
+      const sleeve=state.style==='other'?'#202025':state.style==='girl'?'#ffffff':'#3679c7'
+      rect(6,-15,5,8,sleeve)
+      rect(9,-12-lift,5,5+lift,'#df905f')
+      rect(5,-14-lift,8,5,'#ffb678')
+      rect(3,-15-lift,5,5,'#ffc685')
+      if(state.shieldOn)shieldSprite(ctx,15,-9-lift)
+    }
+    else if(equipped===rodSlot)pole(ctx,9,-10,!!fishing)
+    else if(state.tools[equipped]>=0)heldTool()
+    else if(heldItem())carryItem(ctx,heldItem(),Math.round(5*swingReach()))
+    else if(swingReach()>0){
+      const reach=Math.round(5*swingReach())
+      rect(6,-13,reach+4,5,'#ffb678')
+      rect(6+reach,-14,5,5,'#ffc685')
+    }
+  }
+  else if(o.kind==='tree')drawTree(o)
+  else if(o.kind==='zombie')drawZombie(o)
+  else if(o.kind==='pet')drawPet(o)
+  else if(o.kind==='slime')drawSlime(o)
+  else if(o.kind==='apple')apple(0,Math.round(Math.sin(state.elapsed*4)*2)-8)
+  else if(o.kind==='log')logIcon(ctx,-7,Math.round(Math.sin(state.clock*4+o.x)*2)-10)
+  else if(o.kind==='coin'){
+    ctx.translate(0,Math.round(Math.sin(time*4+o.x)*2)-7)
+    oval(0,0,5,6,'#bb6920')
+    oval(0,-1,4,5,gold)
+    rect(-2,-4,2,6,'#fff9a4')
+    rect(1,-3,1,5,'#db8924')
+  }
+  else if(o.kind==='house')building(o)
+  else if(o.kind==='table')tableSprite(ctx,0,0)
+  else drawPlace(o)
+  ctx.restore()
+}
+const keys=new Set()
+let outerRing=false
+let joyX=0,joyY=0,pointer=null
+function release(){
+  stopAction()
+  pointer=null
+  outerRing=false
+  joyX=joyY=0
+  $('stick').style.transform=''
+  keys.clear()
+}
+function steer(e){
+  if(e.pointerId!==pointer)return
+  const b=$('pad').getBoundingClientRect()
+  const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
+  outerRing=Math.hypot(x,y)>b.width*.38
+  const length=Math.max(24,Math.hypot(x,y))
+  joyX=x/length
+  joyY=y/length
+  $('stick').style.transform='translate('+joyX*24+'px,'+joyY*24+'px)'
+}
+$('pad').onpointerdown=e=>{
+  pointer=e.pointerId
+  $('pad').setPointerCapture(pointer)
+  steer(e)
+}
+$('pad').onpointermove=steer
+$('pad').onlostpointercapture=release
+onblur=release
+const distance=o=>Math.hypot(o.x-player.x,o.y-player.y)
+function collect(coin){
+  sound('coin')
+  state.ready[coin.id]=Date.now()+30000
+  state.cash+=1
+  update()
+}
+$('jump').onpointerdown=jump
+onkeydown=e=>{
+  const key=e.key.toLowerCase()
+  if(mode==='talk'){
+    if(!e.repeat&&['f','enter',' ','escape'].includes(key)){
+      e.preventDefault()
+      if(key==='escape')conversation.line=99
+      talk()
+    }
+    return
+  }
+  if(mode==='map'){if(!e.repeat&&['m','escape','e'].includes(key))$('atlas').close();return}
+  if(key==='escape'){
+    if(!e.repeat)pause()
+    return
+  }
+  if(!e.repeat&&mode==='inventory'&&['e','b'].includes(key))return show('play')
+  if(mode!=='play')return
+  if(!e.repeat&&key==="h"&&state.hasHeadphones)return toggleHeadphones()
+  const digit=/^(Digit|Numpad)[0-9]$/.test(e.code)?e.code.slice(-1):key
+  if(/^[0-9]$/.test(digit)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    e.preventDefault()
+    if(!e.repeat)selectSlot(Number(digit)-1)
+    return
+  }
+  if(!e.repeat&&key==='r')return toggleBike()
+  if(!e.repeat&&key==='m'&&state.hasMap)return openMap()
+  if(!e.repeat&&key==='f')return interact()
+  if(!e.repeat&&(key==='b'||key==='e'))return openPanel('Bag')
+  if(!e.repeat&&key==='p')return openPanel('Admin')
+  keys.add(key)
+  if(key===' '){
+    e.preventDefault()
+    if(!e.repeat)jump()
+  }
+}
+onkeyup=e=>keys.delete(e.key.toLowerCase())
+setInterval(()=>{
+  if(mode==='play'&&state.stand){
+    state.cash+=state.stand
+    update()
+  }
+},1000)
+function walkable(x,y){
+  if(state.house)return roomFree(x,y)
+  if(underground())return Boolean(caveRoom(x,y))
+  if(water(x,y))return false
+  for(const o of objects){
+    if(state.felled[o.id]||!o.w||Math.abs(o.x-x)>=o.w+5||y<=o.y-o.h-7||y>=o.y+6)continue
+    return false
+  }
+  return true
+}
+function move(x,y){
+  if(!walkable(x,y))return
+  player.x=x
+  player.y=y
+}
+function tick(dt){
+  sprinting=keys.has('shift')||outerRing
+  if(!underground()&&(height>0||verticalSpeed>0)){
+    height=Math.max(0,height+verticalSpeed*dt-270*dt*dt)
+    verticalSpeed-=540*dt
+    if(verticalSpeed<0&&height<=18)stomp()
+    if(height===0)verticalSpeed=0
+  }
+  const held=(a,b)=>Number(keys.has(a)||keys.has(b))
+  let dx=joyX+held('d','arrowright')-held('a','arrowleft')
+  let dy=joyY+held('s','arrowdown')-held('w','arrowup')
+  if(state.house)return moveInHouse(dt,dx,dy)
+  if(underground()){
+    caveMovement(dt,dx,dy)
+    if(!crossing)survival(dt)
+    return
+  }
+  if(approach.length){
+    if(Math.hypot(dx,dy)>.1)stopAction()
+    else{
+      const point=approach[approach.length-1]
+      const stride=Math.max(.001,dt*(74+15*state.boots)*(sprinting?1.8:1))
+      dx=(point.x-player.x)/stride
+      dy=(point.y-player.y)/stride
+      if(Math.hypot(dx,dy)<=1)approach.pop()
+    }
+  }
+  walking=Math.hypot(dx,dy)>.1
+  if(walking){
+    if(dx&&swing===0&&actionPointer===null)player.face=Math.sign(dx)
+    if(riding)bikeVertical=Math.abs(dy)>Math.abs(dx)?Math.sign(dy):0
+    const travel=dt*(riding?(sprinting?666:444):(74+15*state.boots)*(sprinting?1.8:1))
+    const steps=Math.max(1,Math.ceil(travel/4))
+    const speed=travel/steps/Math.max(1,Math.hypot(dx,dy))
+    for(let i=0;i<steps;i++){
+      const x=player.x,y=player.y
+      move(player.x+dx*speed,player.y)
+      if(dy<0&&!approach.length){
+        const entrance=[...homes,...mouths].find(o=>Math.abs(player.x-o.x)<=14&&player.y>=o.y+6&&player.y+dy*speed<=o.y+7)
+        if(entrance)return crossPortal(entrance)
+      }
+      move(player.x,player.y+dy*speed)
+      if(riding)pedal+=Math.hypot(player.x-x,player.y-y)/13
+      for(const coin of coins)if(ready(coin)&&distance(coin)<11)collect(coin)
+    }
+  }
+  survival(dt)
+}
+let last=0
+function frame(ms){
+  try{
+    const previousPedal=pedal
+    renderFrame(ms)
+    sound.bike(mode==='play'&&riding&&pedal!==previousPedal?(sprinting?2:1):0)
+    if(crossing){
+      const elapsed=time-crossing.start
+      ctx.save()
+      ctx.globalAlpha=Math.max(0,Math.min(1,elapsed/.22,(.5-elapsed)/.24))
+      rect(0,0,W,H,['house','door'].includes(crossing.portal.kind)?'#fff3ca':'#070912')
+      ctx.restore()
+    }
+  }catch(error){
+    if(!underground()||mode!=='play')throw error
+    console.error('Cave recovery',error)
+    canvas.width=W
+    changeArea(ladder)
+  }
+}
+function renderFrame(ms){
+  time=ms/1000
+  if(!last)titleStart=time
+  requestAnimationFrame(frame)
+  if(mode==='title'||mode==='exit'||mode==='slots'||mode==='picker'){
+    if(mode==='title')titleScreen()
+    else sky()
+    if(mode==='picker')drawCast()
+    last=time
+    return
+  }
+  if(crossing)advanceCrossing()
+  else if(mode==='play')tick(Math.min(time-last,.05))
+  last=time
+  if(mode==='play')drawHotbar()
+  if(state.house)return drawHouseRoom()
+  rect(0,0,W,H,'#40bad2')
+  ctx.save()
+  const camera=cameraOffset()
+  ctx.translate(camera.x,camera.y)
+  if(underground()){
+    caveFloor()
+    localTorches().forEach(torch=>{
+      const glow=ctx.createRadialGradient(torch.x,torch.y,2,torch.x,torch.y,88)
+      glow.addColorStop(0,'#ffcf6e78')
+      glow.addColorStop(1,'#ff9b3800')
+      rect(torch.x-90,torch.y-90,180,180,glow)
+    })
+    drawWallText()
+    draw(ladder)
+    rocks().forEach(draw)
+    localTables().forEach(draw)
+    zombieList.forEach(draw)
+    state.companions.forEach(draw)
+    if(heldItem()===torchName){
+      const x=player.x+15*player.face,y=player.y-24-height
+      rect(x-100,y-100,200,200,torchGlow(x,y))
+    }
+    draw(player)
+    drawSplashes()
+    drawPickup()
+    drawMiningHint()
+    placementPreview()
+    ctx.restore()
+    drawThought()
+    return
+  }
+  const top=Math.floor(-camera.y/22)*22
+  const left=Math.floor((player.x-W/2-16)/46)*46
+  for(let y=top;y<H-camera.y;y+=22){
+    for(let x=left;x<player.x+W/2+16;x+=46)rect(x+13*Math.sin(y+time),y,10,2,'#70dce2')
+  }
+  streamWorld()
+  drawMainland()
+  ;[...objects,...localTables(),...state.drops,...slimes,...pets,...state.companions,player].filter(o=>Math.abs(o.x-player.x)<W/2+50&&Math.abs(o.y-player.y)<H/2+85).sort((a,b)=>a.y-b.y).forEach(draw)
+  drawLine()
+  drawSplashes()
+  placementPreview()
+  ctx.restore()
+  nightOverlay()
+}
+</script>
+<script src="survival.js?v=held1"></script>
+<script src="caves.js?v=pets6"></script>
+<script src="mines.js?v=music1"></script>
+<dialog id="atlas" aria-label="Island map"><canvas width="360" height="300"></canvas></dialog>
+<button id="speech" hidden><span id="speaker"></span><span id="sentence"></span></button>
+<script src="houses.js?v=neighbors3"></script>
+<script src="terrain.js?v=mainland1"></script>
+<script src="islands.js?v=cycling2"></script>
+<script src="title.js?v=music1"></script>
+<script src="audio.js?v=music1"></script>
+<script src="inventory.js?v=music2"></script>
+<script src="bike.js?v=music2"></script>
+<script src="creative.js?v=music1"></script>
+<aside id="stereo" hidden aria-label="Music player">
+  <div id="library" class="library">
+    <button id="appleConnect">Apple Music</button>
+    <select id="songs" aria-label="Songs"></select>
+  </div>
+  <header><img id="cover" alt=""><div><b id="trackName"></b><small id="artist"></small></div><button id="collapse" aria-label="Toggle player size">−</button></header>
+  <input id="seekTune" type="range" min="0" max="1000" value="0" aria-label="Track position">
+  <div class="controls"><button id="skipBack" aria-label="Previous">◀◀</button><button id="playTune" aria-label="Play">▶</button><button id="skipNext" aria-label="Next">▶▶</button><button id="showLibrary">Library</button></div>
+  <span id="mediaStatus" role="status"></span>
+</aside>
+<script src="player.js?v=apple4"></script>
+<script>requestAnimationFrame(frame)</script>
+</body>
+</html>

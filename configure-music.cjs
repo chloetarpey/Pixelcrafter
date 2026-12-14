@@ -1,0 +1,23 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const {createPrivateKey, sign} = require('node:crypto')
+const [team, kid, file] = process.argv.slice(2)
+if (![team,kid].every(id => /^[A-Z0-9]{10}$/.test(id || '')) || !file)
+  throw Error('Usage: node configure-music.cjs TEAM_ID KEY_ID /path/to/key.p8')
+const keyPath = fs.realpathSync(file)
+if (keyPath.startsWith(__dirname + path.sep))
+  throw Error('Move the private key outside the web server directory.')
+const key = createPrivateKey(fs.readFileSync(keyPath))
+if (key.asymmetricKeyDetails?.namedCurve !== 'prime256v1') throw Error('Expected a P-256 key')
+const encode = data => Buffer.from(JSON.stringify(data)).toString('base64url')
+const iat = Math.floor(Date.now()/1000)
+const exp = iat + 30*86400
+const origin = ['http://127.0.0.1:8787','http://localhost:8787']
+const body = encode({alg:'ES256',kid}) + '.' + encode({iss:team,iat,exp,origin})
+const signature = sign('sha256',Buffer.from(body),{key,dsaEncoding:'ieee-p1363'})
+const page = path.join(__dirname,'index.html')
+const html = fs.readFileSync(page,'utf8')
+const meta = /<meta name="apple-music-token" content="[^"]*">/
+if (!meta.test(html)) throw Error('Missing Apple Music meta tag')
+fs.writeFileSync(page,html.replace(meta,`<meta name="apple-music-token" content="${body}.${signature.toString('base64url')}">`))
+console.log('Refresh Pixelcrafter. Renew before', new Date(exp*1000).toISOString())
