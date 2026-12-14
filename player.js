@@ -31,6 +31,11 @@ function toggleHeadphones(){
 const deck=(()=>{
   const el=$('stereo'),list=$('songs'),status=$('mediaStatus')
   el.addEventListener('keydown',e=>{
+    if(e.target.id==='appleLink'){
+      e.stopPropagation()
+      if(e.key==='Escape')e.target.blur()
+      return
+    }
     if(e.key!=='Escape'&&e.key.toLowerCase()!=='h')e.stopPropagation()
   })
   el.addEventListener('wheel',e=>e.stopPropagation(),{passive:true})
@@ -50,31 +55,70 @@ const deck=(()=>{
   }
   const token=document.querySelector('meta[name="apple-music-token"]')?.content
   if(!token){
-    // Apple owns the web session. Only the game's soundtrack is controllable here.
+    // Apple handles playback and authentication inside its own origin.
     list.remove()
     $('seekTune').remove()
     el.querySelector('.controls').remove()
-    const music=document.createElement('button')
-    $('library').append(' ',music)
-    let muted=false
+    el.prepend(el.querySelector('header'))
+    const library=$('library'), connect=$('appleConnect')
+    library.insertAdjacentHTML('beforeend',`
+      <form hidden id="appleForm">
+        <input id="appleLink" type="url" required aria-label="Apple Music share link"
+          placeholder="Paste song, album or playlist link" autocomplete="off">
+        <button type="submit">Load</button>
+      </form>
+      <button hidden id="stopApple">Stop</button>
+      <button hidden id="gameMusic"></button>`)
+    const form=$('appleForm'),input=$('appleLink'),stop=$('stopApple'),music=$('gameMusic')
+    let frame,muted=false
     function mute(on){
       muted=on
       sound.external(on)
       music.textContent=on?'Game music on':'Mute game music'
     }
+    function pause(){
+      frame?.remove()
+      frame=null
+      mute(false)
+      stop.hidden=music.hidden=form.hidden=true
+      connect.textContent='Apple Music'
+      status.textContent=''
+    }
+    stop.onclick=pause
     music.onclick=()=>mute(!muted)
-    $('appleConnect').onclick=()=>{
-      window.open('https://music.apple.com/', '_blank', 'noopener,noreferrer')
+    connect.onclick=()=>{
+      form.hidden=!form.hidden
+      status.textContent=''
+      if(!form.hidden){input.focus();input.select()}
+    }
+    form.onsubmit=e=>{
+      e.preventDefault()
+      const src=appleEmbed(input.value)
+      if(!src){
+        status.textContent='Use a music.apple.com song, album or playlist link.'
+        return
+      }
+      input.blur()
+      pause()
+      frame=document.createElement('iframe')
+      frame.title='Apple Music player'
+      frame.allow='autoplay; encrypted-media; fullscreen'
+      frame.src=src
+      frame.height=src.includes('?i=')||src.includes('/song/')?175:350
+      el.append(frame)
+      connect.textContent='Change'
+      stop.hidden=music.hidden=false
       mute(true)
     }
     $('collapse').onclick=()=>{$('collapse').textContent=el.classList.toggle('mini')?'+':'−'}
     return {
-      pause(){mute(false)},
+      pause,
       reset(){
-        mute(false)
+        pause()
+        input.value=''
         $('cover').src=cover()
         $('trackName').textContent='Headphones'
-        $('artist').textContent='Apple Music opens in a tab'
+        $('artist').textContent='Apple Music'
         el.hidden=!state.wearing
         el.classList.remove('mini')
         $('collapse').textContent='−'
@@ -198,3 +242,13 @@ const deck=(()=>{
   }
   return {pause,reset}
 })()
+
+// Rebuild from a fixed origin and discard sharing and tracking parameters.
+function appleEmbed(value){
+  let url
+  try{url=new URL(value)}catch{return null}
+  if(url.protocol!=='https:'||url.hostname!=='music.apple.com'||
+    !/^\/(?:[a-z]{2}\/)?(?:song|album|playlist)\/(?:[^/]+\/)?(?:[0-9]+|pl\.[a-z0-9_-]+)\/?$/i.test(url.pathname))return null
+  const track=url.searchParams.get('i')
+  return 'https://embed.music.apple.com'+url.pathname+(/^\d+$/.test(track)?'?i='+track:'')
+}

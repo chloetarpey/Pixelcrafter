@@ -21,3 +21,10 @@ body:not([data-mode=play]) #stereo{display:none}
 @media(max-width:1100px),(pointer:coarse){#stereo{bottom:112px;right:10px}}
 @media(max-height:520px){#stereo{bottom:auto;top:8px;max-height:86vh;overflow:auto;touch-action:pan-y}}
 @media(prefers-reduced-motion:reduce){#stereo,#stereo .library{animation:none}}
+#stereo:has(#appleForm):not(.mini){width:min(354px,90vw);max-height:calc(100dvh - 150px);overflow:auto}
+#stereo:has(#appleForm) .library{margin:10px 0 0}
+#stereo #appleForm:not([hidden]){display:flex;gap:4px;margin-block:8px}
+#stereo #appleLink{min-width:0;flex:1;background:#fff3cf;color:#342542;border:0;border-radius:4px;padding:6px;font:13px system-ui}
+#stereo #appleConnect{background:#ffcb57;color:#352238}
+#stereo iframe{width:100%;border:0;margin-top:10px;border-radius:10px;background:#191521;animation:slideDeck .22s ease-out}
+#stereo #appleLink{user-select:text;-webkit-user-select:text;touch-action:auto}
