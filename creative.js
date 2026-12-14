@@ -62,6 +62,7 @@ function paintCatalog(){
     [tableName,()=>state.tableCount++],
     [torchName,()=>state.torches++],
     ['Map',()=>state.hasMap=true],
+    [portalGun,()=>state.hasPortalGun=true],
     ['Shield',()=>state.hasShield=true]
   ]
   for(const [name,grant] of extras)cell('Gear',name,pen=>paintItem(pen,name),grant)

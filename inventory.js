@@ -13,12 +13,51 @@ const mapRecipe=torchRecipe+1
 const rodName='Fishing pole'
 const rodSlot=mapRecipe+1
 const phonesRecipe=rodSlot+1
+const gunRecipe=phonesRecipe+1
 const ironId=materials.indexOf('Iron'),gemId=materials.indexOf('Diamond')
 const torchName='Torch'
+const portalGun='Portal gun'
+// The late-game item at the heart of the portal gun is still to be decided.
+// The alien at the pyramid gives you this. Until you have it, the recipe shows a ?.
+const secretItem='Amethyst'
+const secretId=goods.indexOf(secretItem),titaniumId=materials.indexOf('Titanium')
+const gunCell=i=>i===4?secretId:titaniumId
 const coalIndex=goods.indexOf('Coal')
-function toggleShield(){
-  state.shieldOn=!state.shieldOn
+// Off-hand items have their own slots, always at hand and never in the bag.
+const offhandItems=['Shield',torchName,'Map','Headphones']
+function ownsOffhand(item){
+  return item==='Shield'?state.hasShield:item===torchName?state.torches>0:item==='Map'?state.hasMap:state.hasHeadphones
+}
+function usingOffhand(item){
+  return item==='Shield'?state.shieldOn:item===torchName?state.torchOn:item===headset&&state.wearing
+}
+function holdOffhand(item){
+  state.shieldOn=item==='Shield'&&!state.shieldOn
+  state.torchOn=item===torchName&&!state.torchOn
+  sound('click')
   save()
+}
+function swapOffhand(){
+  const held=state.shieldOn?'Shield':state.torchOn?torchName:null
+  const options=[...['Shield',torchName].filter(ownsOffhand),null]
+  if(options.length===1)return notice('Craft a shield or a torch for your off hand')
+  const next=options[(options.indexOf(held)+1)%options.length]
+  holdOffhand(next??held)
+}
+function useOffhand(item){
+  if(!ownsOffhand(item))return notice('Craft '+({Shield:'a shield',[torchName]:'a torch',Map:'a map'}[item]||'headphones')+' to use this slot')
+  if(item==='Map')return openMap()
+  if(item===headset)return toggleHeadphones()
+  holdOffhand(item)
+}
+function paintOffhand(pen,item){
+  pen.save()
+  if(!ownsOffhand(item)){
+    pen.globalAlpha=.22
+    if(item===torchName)torchSprite(pen,18,16)
+    else paintItem(pen,item)
+  }else paintItem(pen,item)
+  pen.restore()
 }
 function shieldSprite(pen,x,y){
   for(const [dx,dy,w,h,color] of [
@@ -38,6 +77,7 @@ function recipeMasks(){
 }
 function recipeName(type){
   if(type===phonesRecipe)return headset
+  if(type===gunRecipe)return portalGun
   if(type===rodSlot)return rodName
   if(type===mapRecipe)return 'Map'
   if(type<0)return ''
@@ -49,6 +89,7 @@ const bagCells=[]
 const bench=[]
 const benchMaterials=Array(9).fill(-1)
 const equipment=[]
+const offCells=[]
 let selected=-1
 let ingredient=-1
 let pattern=0
@@ -65,11 +106,15 @@ function openInventory(atTable=false){
   pattern=0
   benchMaterials.fill(-1)
   $('recipes').hidden=true
-  $('recipes').querySelectorAll('button').forEach((button,i)=>button.style.display=(i<tools.length||i===rodSlot||i===phonesRecipe||i===shieldRecipe)&&!atTable?'none':'flex')
+  recipeButtons.forEach((button,i)=>button.style.display=(i<tools.length||[rodSlot,phonesRecipe,shieldRecipe,gunRecipe].includes(i))&&!atTable||i===gunRecipe&&state.hasPortalGun?'none':'flex')
+  buildButton.style.display=atTable&&!state.home&&!underground()?'flex':'none'
+  buildButton.textContent='House ('+houseCost.map((n,i)=>amount(i)+'/'+n+' '+materials[i].toLowerCase()).join(', ')+')'
+  buildButton.disabled=!canAffordHouse()
+  buildButton.style.opacity=buildButton.disabled ? .55 : 1
   paintInventory()
 }
 function itemLabel(item){
-  if(item===headset||item==='Bike'||item==='Map'||item===rodName)return item
+  if(item===portalGun||item===headset||item==='Bike'||item==='Map'||item===rodName)return item
   if(item===torchName)return 'Torch x'+state.torches
   if(item==='Shield')return state.shieldOn?'Shield equipped':'Shield'
   if(item===tableName)return tableName+" x"+state.tableCount
@@ -84,7 +129,7 @@ function paintCell(button,item,count){
   button.classList.toggle('tool-cell',tools.includes(item))
   paintItem(pen,item,count)
   pen.restore()
-  button.classList.toggle('equipped',item===rodName?equipped===rodSlot:item==='Shield'?state.shieldOn:item===torchName?equipped===torchRecipe:item===tableName?equipped===tableSlot:Boolean(item)&&item===tools[equipped])
+  button.classList.toggle('equipped',item===rodName?equipped===rodSlot:offhandItems.includes(item)?usingOffhand(item):item===tableName?equipped===tableSlot:Boolean(item)&&item===tools[equipped])
   const label=itemLabel(item).replace(/ x[0-9]+$/, '')
   button.dataset.tip=label
   button.setAttribute('aria-label',label||'Empty slot')
@@ -102,8 +147,9 @@ function paintInventory(){
   pen.clearRect(0,0,58,76)
   pen.save()
   pen.translate(27,57)
-  hero(pen,state.style,0,1)
+  hero(pen,state.style,0,1,state.look)
   if(state.wearing)headphones(pen,0,0,true)
+  drawOffhand(pen)
   if(equipped===rodSlot)pole(pen,9,-10)
   else if(equipped>=0&&state.tools[equipped]>=0){
     pen.translate(15,-10)
@@ -119,20 +165,36 @@ function paintInventory(){
     paintCell(button,available===0?null:item,available)
     button.classList.toggle('chosen',i===selected)
   })
+  offCells.forEach((button,i)=>{
+    const item=offhandItems[i],owned=ownsOffhand(item)
+    paintCell(button,owned?item:null)
+    if(!owned)paintOffhand(button.firstChild.getContext('2d'),item)
+    button.dataset.tip=item+(owned?'':' (not crafted)')
+    button.setAttribute('aria-label',button.dataset.tip)
+  })
   equipment.forEach((button,i)=>{
     const item=i===3?'Apple':tools[i]
     paintCell(button,state.slots.includes(item)?item:null)
   })
   bench.forEach((button,i)=>{
     const material=benchMaterials[i]
-    const item=material===coalIndex?'Coal':materials[material]
-    paintCell(button,pattern&(1<<i)?item:null,1)
+    paintCell(button,pattern&(1<<i)?goods[material]:null,1)
   })
+  // Eight titanium in a ring hints at what is missing.
+  const unfinished=gridSize===3&&!state.hasPortalGun&&pattern===495&&bench.every((_,i)=>i===4||benchMaterials[i]===titaniumId)
+  if(unfinished){
+    const center=bench[4].firstChild.getContext('2d')
+    center.fillStyle='#8ff09a'
+    letters('?',(_,x,y)=>center.fillRect(10+x*3,8+y*3,3,3))
+    bench[4].dataset.tip='???'
+    bench[4].setAttribute('aria-label','Secret item')
+  }
   const output=$('result')
   const art=output.firstChild.getContext('2d')
   art.clearRect(0,0,36,36)
   const type=recipeType()
   if(type===phonesRecipe)headphones(art,18,44)
+  else if(type===gunRecipe)gunIcon(art)
   else if(type===rodSlot)rodIcon(art)
   else if(type===mapRecipe)mapIcon(art)
   else if(type===torchRecipe)torchSprite(art,18,18)
@@ -142,6 +204,13 @@ function paintInventory(){
   output.classList.toggle('tool-cell',type===rodSlot||type>=0&&type<tableSlot)
   output.dataset.tip=recipeName(type)
   output.setAttribute('aria-label',type<0?'Craft':'Craft '+recipeName(type))
+  if(unfinished){
+    art.globalAlpha=.3
+    gunIcon(art)
+    art.globalAlpha=1
+    output.dataset.tip='Needs a secret item'
+    output.setAttribute('aria-label','Portal gun needs a secret item')
+  }
 }
 function ingredientCount(){
   return bench.filter((_,i)=>pattern&(1<<i)).length
@@ -153,6 +222,7 @@ function recipeType(){
   const cells=Array.from({length:gridSize*gridSize},(_,i)=>i).filter(i=>pattern&(1<<i))
   if(gridSize===3&&!state.hasHeadphones&&cells.length===3&&cells[0]%3===0&&cells[2]===cells[0]+2&&
     cells.every((slot,i)=>benchMaterials[slot]===(i===1?gemId:ironId)))return phonesRecipe
+  if(gridSize===3&&!state.hasPortalGun&&cells.length===9&&secretId>=0&&cells.every(i=>benchMaterials[i]===gunCell(i)))return gunRecipe
   if(cells.length===2){
     const [first,second]=cells.sort((a,b)=>a-b)
     const top=Math.min(first,second),bottom=Math.max(first,second)
@@ -177,10 +247,8 @@ function selectItem(index){
   }else if(index===selected){
     if(item==='Bike'){toggleBike();return show('play')}
     selectSlot(index)
-    if(item==='Map')return openMap()
     if(food[item])eat(item)
-    if(item==='Shield')toggleShield()
-    const tool=item===rodName?rodSlot:item===torchName?torchRecipe:item===tableName?tableSlot:tools.indexOf(item)
+    const tool=item===rodName?rodSlot:item===tableName?tableSlot:tools.indexOf(item)
     if(tool>=0){riding=false;equipped=tool}
     selected=-1
   }else{
@@ -201,7 +269,8 @@ function placeIngredient(i){
     const remaining=Array.from({length:gridSize*gridSize},(_,index)=>index).find(index=>pattern&(1<<index))
     ingredient=remaining===undefined?-1:benchMaterials[remaining]
   }else{
-    const material=state.slots[selected]==='Coal'?coalIndex:materials.indexOf(state.slots[selected])
+    const chosen=state.slots[selected]
+    const material=chosen==='Coal'||chosen&&chosen===secretItem?goods.indexOf(chosen):materials.indexOf(chosen)
     if(material<0){
       return
     }
@@ -212,7 +281,7 @@ function placeIngredient(i){
     const cellMaterial=index=>index===i?material:benchMaterials[index]
     const coalWoodRecipe=candidate.length===2&&bottom-top===gridSize&&
       cellMaterial(top)===coalIndex&&cellMaterial(bottom)===0
-    if(pattern&&!sameMaterial&&!coalWoodRecipe&&!(gridSize===3&&candidate.every(j=>[ironId,gemId].includes(cellMaterial(j))))){
+    if(pattern&&!sameMaterial&&!coalWoodRecipe&&!(gridSize===3&&(candidate.every(j=>[ironId,gemId].includes(cellMaterial(j)))||candidate.every(j=>cellMaterial(j)===gunCell(j))))){
       return
     }
     const needed=placed.filter(index=>benchMaterials[index]===material).length
@@ -230,6 +299,8 @@ function craft(){
   if(type<0)return
   if(type===phonesRecipe){
     if(amount(ironId)<2||amount(gemId)<1)return
+  }else if(type===gunRecipe){
+    if(amount(titaniumId)<8||amount(secretId)<1)return
   }else if(type!==torchRecipe&&amount(ingredient)<ingredientCount())return
   if(type===torchRecipe&&ingredient!==0&&ingredient!==coalIndex){
     return
@@ -246,11 +317,15 @@ function craft(){
   if(type===phonesRecipe){
     give(ironId,-2)
     give(gemId,-1)
+  }else if(type===gunRecipe){
+    give(titaniumId,-8)
+    give(secretId,-1)
   }else if(type===torchRecipe){
     give(coalIndex,-1)
     state.logs--
   }else give(ingredient,-ingredientCount())
   if(type===phonesRecipe)state.hasHeadphones=true
+  else if(type===gunRecipe)state.hasPortalGun=true
   else if(type===rodSlot)state.hasRod=true
   else if(type===mapRecipe)state.hasMap=true
   else if(type===torchRecipe)state.torches++
@@ -308,16 +383,32 @@ for(let i=0;i<4;i++){
     paintInventory()
   }
 }
+for(const item of offhandItems){
+  const button=makeCell($('offGear'))
+  offCells.push(button)
+  button.onclick=()=>{useOffhand(item);if(mode==='inventory')paintInventory()}
+}
 const resultArt=document.createElement('canvas')
 resultArt.width=resultArt.height=36
 $('result').append(resultArt)
 $('result').onclick=craft
 $('book').onclick=()=>$('recipes').hidden=false
 $('hideRecipes').onclick=()=>$('recipes').hidden=true
-$('recipes').querySelectorAll('button').forEach((button,i)=>{
-  if(i>phonesRecipe)return
+const recipeButtons=[...$('recipes').querySelectorAll('button')]
+recipeButtons.forEach((button,i)=>{
+  if(i>gunRecipe)return
   button.onclick=()=>{
     $('recipes').hidden=true
+    if(i===gunRecipe){
+      if(gridSize!==3||state.hasPortalGun)return
+      if(amount(titaniumId)<8)return notice('You need 8 titanium. You have '+amount(titaniumId))
+      const full=secretId>=0&&amount(secretId)>0
+      for(let cell=0;cell<9;cell++)benchMaterials[cell]=cell===4&&!full?-1:gunCell(cell)
+      ingredient=titaniumId
+      pattern=full?511:495
+      paintInventory()
+      return
+    }
     if(i===phonesRecipe){
       if(gridSize!==3||state.hasHeadphones||amount(ironId)<2||amount(gemId)<1)return
       benchMaterials.fill(-1)
@@ -425,15 +516,16 @@ function torchSprite(pen,x,y){
   }
 }
 function placeTorch(x,y){
-  if(!underground()||state.torches<1)return
-  if(Math.hypot(x-player.x,y-player.y)>tableReach)return
+  if(!underground()||state.torches<1)return false
+  if(Math.hypot(x-player.x,y-player.y)>tableReach)return false
   const floor=caveRoom(x,player.y)
-  if(!floor)return
+  if(!floor)return false
   x=Math.round(x)
   state.placedTorches.push({x,y:floor.y-13,cave:state.cave})
   state.torches--
-  if(!state.torches)equipped=-1
+  if(!state.torches)state.torchOn=false
   save()
+  return true
 }
 function localTorches(){
   return state.placedTorches.filter(torch=>torch.cave===state.cave)

@@ -55,7 +55,7 @@ function makeChunk(col,row){
     for(let u=0;u<=chunkSize;u+=4){
       const wx=x+u,d=depth(wx)
       const color=u===chunkSize?null:d< -14?null:d< -5?'#72e0dc':d<0?'#d2ffff':
-        d<5?'#edb663':d<26?'#ffe29c':Math.abs(wx-road)<12||Math.abs(wy)<12?'#f4d18a':grassAt(wx,wy)
+        d<5?'#edb663':d<26?'#ffe29c':Math.abs(wx-road)<12||Math.abs(wy)<12?'#f4d18a':Math.hypot((wx+5200)/150,(wy-3585)/72)<1+.06*Math.sin(wx/9)?'#f0d08c':grassAt(wx,wy)
       if(last!==color){
         if(last){pen.fillStyle=last;pen.fillRect(start,v,u-start,4)}
         last=color
@@ -81,6 +81,7 @@ function makeChunk(col,row){
   for(let i=0;i<density;i++){
     const u=x+28+roll(456),v=y+28+roll(456)
     if(Math.abs(u)<450&&Math.abs(v)<390)continue
+    if(Math.abs(u+5200)<170&&v>3440&&v<3700)continue // the pyramid's clearing
     if(Math.abs(u-trailX(v))<40||Math.abs(u)<20||Math.abs(v)<35||terrainRow(v)(u)<36)continue
     if(items.some(o=>Math.hypot(o.x-u,o.y-v)<50))continue
     const tree=i%4!==0

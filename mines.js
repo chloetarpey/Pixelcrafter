@@ -1,7 +1,7 @@
 const materials=['Wood','Stone','Iron','Copper','Gold','Diamond','Titanium']
 const colors=['#bd7544','#a7abba','#e0ebfa','#ff8e56','#ffce33','#52f4ef','#539aff',null,'#161927']
-const goods=[...materials,'Apple','Coal','Perch','Trout','Sunfish']
-const sellPrice=[3,2,6,11,20,45,95,5,4,6,12,30]
+const goods=[...materials,'Apple','Coal','Perch','Trout','Sunfish','Amethyst']
+const sellPrice=[3,2,6,11,20,45,95,5,4,6,12,30,0]
 const tools=['Axe','Pickaxe','Sword']
 const shop=add('shop',-62,-34,24,14)
 const mouths=[Object.assign(add('cave',130,32,26,14),{caveId:0})]
@@ -44,8 +44,10 @@ function restoreGear(data){
   deck.reset()
   state.hasRod=Boolean(data?.hasRod)
   state.hasMap=Boolean(data?.hasMap)
+  state.hasPortalGun=!!data?.hasPortalGun
   state.hasShield=data?.hasShield??false
   state.shieldOn=state.hasShield&&Boolean(data?.shieldOn)
+  state.torchOn=state.torches>0&&!state.shieldOn&&!!data?.torchOn
   state.tableCount=data?.tableCount??0
   state.tables=data?.tables?.slice()??[]
   loadCaves(data)
@@ -90,7 +92,8 @@ function changeArea(portal){
   slimes.length=0
   fall=null
   height=verticalSpeed=hurt=swing=0
-  if(portal.kind==='house'){
+  if(portal.kind==='warp')arrive(portal.to)
+  else if(portal.kind==='house'){
     state.house=portal.id
     Object.assign(player,{x:0,y:47,face:1})
   }else if(portal===roomExit){
@@ -118,6 +121,10 @@ function changeArea(portal){
 }
 function interact(x,y){
   if(state.house)return talk()
+  if(nearSite()&&(x===undefined||Math.abs(x-site.x)<95&&y>site.y-95&&y<site.y+12)){
+    pyramidPanel()
+    return true
+  }
   const nearby=localTables().filter(o=>distance(o)<=tableReach).sort((a,b)=>distance(a)-distance(b))
   if(nearby.some(o=>x===undefined||onTable(o,x,y))){
     openInventory(true)
@@ -189,6 +196,7 @@ function noticeWall(){
   if(!state.sawInscription&&!climb&&Math.hypot(player.x-wall.x,player.y-wall.floor)<40){
     state.sawInscription=true
     thoughtAt=state.elapsed
+    if(!state.pyramid.found)notice(state.hasMap?'A strange mark appeared on your map':'You feel something calling, far to the southwest')
     save()
   }
 }
@@ -366,6 +374,7 @@ function give(i,n){
   else state.logs+=n
 }
 function sell(i){
+  if(!sellPrice[i])return
   const count=amount(i)
   state.cash+=count*sellPrice[i]
   give(i,-count)
@@ -376,7 +385,7 @@ function openPanel(page){
   show('trade')
   const list=$('stock')
   list.replaceChildren()
-  pixelText($('tradeTitle'),page+'  $'+state.cash)
+  pixelText($('tradeTitle'),page+'  '+cashLabel(state.cash)+(page==='Sell'&&income()?'  +'+rateLabel():''))
   function row(label,action,disabled=false){
     const button=document.createElement('button')
     button.disabled=disabled
@@ -393,15 +402,13 @@ function openPanel(page){
   $('adminTabs').hidden=page!=='Admin'
   creativeTab(page==='Admin'&&$('trade').classList.contains('catalog'))
   if(page==='Sell'){
+    row('Clothing').onclick=()=>wardrobe(true)
+    row('Emotes').onclick=emoteShop
     if(!state.hasBike)row('Bike  $50',()=>{state.cash-=50;state.hasBike=true;sound('coin')},state.cash<50)
-    if(!state.stand)row('Buy stand  $100  $1/s',()=>{
-      state.cash-=100
-      state.stand=1
-      sound('coin')
-    },state.cash<100)
-    else row('Stand  $1/s',null,true)
+    investRow(row)
     let total=0
     goods.forEach((name,i)=>{
+      if(!sellPrice[i])return
       const value=amount(i)*sellPrice[i]
       total+=value
       row(name+' x'+amount(i)+'   $'+value,()=>sell(i),!value)
@@ -425,6 +432,12 @@ function openPanel(page){
       thoughtAt=state.elapsed
       save()
     }
+    row('Visit pyramid').onclick=()=>{
+      state.house=state.cave=null
+      Object.assign(player,{x:site.x,y:site.y+40})
+      show('play')
+    }
+    row('Alien story').onclick=startStory
     row('Grant Wood Pickaxe').onclick=()=>{
       state.tools[1]=0
       update()
@@ -453,12 +466,9 @@ const slotItems=[...goods,...tools]
 function syncSlots(){
   const owned=slotItems.filter((name,i)=>i<goods.length?amount(i)>0:state.tools[i-goods.length]>=0)
   if(state.hasBike)owned.push('Bike')
-  if(state.hasHeadphones)owned.push(headset)
   if(state.hasRod)owned.push(rodName)
-  if(state.torches)owned.push(torchName)
   if(state.tableCount)owned.push(tableName)
-  if(state.hasMap)owned.push('Map')
-  if(state.hasShield)owned.push('Shield')
+  if(state.hasPortalGun)owned.push(portalGun)
   state.slots=state.slots.map(name=>owned.includes(name)?name:null)
   for(const name of owned){
     if(state.slots.includes(name))continue
@@ -478,7 +488,8 @@ function drawStack(pen,i,count){
     pen.scale(1.5,1.5)
     logIcon(pen,0,0)
     pen.restore()
-  }else if(i>=9){
+  }else if(goods[i]==='Amethyst')crystal(pen,18,18)
+  else if(i>=9){
     const tint=['#63c9db','#fd927f','#ffcf42'][i-9]
     block(5,11,5,11,ink)
     block(6,13,6,7,tint)
@@ -529,6 +540,7 @@ function paintItem(pen,item,count){
   }
   if(item===rodName)return rodIcon(pen)
   if(item==='Map')return mapIcon(pen)
+  if(item===portalGun)return gunIcon(pen)
   if(item===torchName){
     torchSprite(pen,18,16)
     if(state.torches>1)drawCount(pen,state.torches)
@@ -553,12 +565,11 @@ function paintItem(pen,item,count){
 }
 function heldItem(){
   if(riding)return null
-  if(equipped===torchRecipe)return state.torches?torchName:null
   if(equipped===tableSlot)return state.tableCount?tableName:null
   if(equipped===rodSlot)return rodName
   if(equipped>=0)return tools[equipped]
   const item=state.slots[hotSlot]
-  return goods.includes(item)||item==='Map'||item==='Shield'?item:null
+  return goods.includes(item)||item===portalGun?item:null
 }
 function carryItem(pen,item,reach=0){
   if(!item)return
@@ -566,16 +577,13 @@ function carryItem(pen,item,reach=0){
   pen.translate(15+reach,-13)
   pen.fillStyle='#ffb678'
   pen.fillRect(-7-reach,0,8+reach,4)
-  if(item===torchName){
-    torchSprite(pen,0,-4)
-  }else if(item==='Shield'){
-    shieldSprite(pen,1,0)
+  if(item===portalGun){
+    gunSprite(pen,-5,-6)
   }else{
-    const scale=item===tableName?.54:item==='Map'?.62:.72
+    const scale=item===tableName?.54:.72
     pen.scale(scale,scale)
     pen.translate(-16,-19)
     if(item===tableName)tableSprite(pen,18,30)
-    else if(item==='Map')mapIcon(pen)
     else drawStack(pen,goods.indexOf(item),null)
   }
   pen.restore()
@@ -596,7 +604,7 @@ function drawHotbar(){
     pen.save()
     pen.translate(i*36,0)
     const item=state.slots[i]
-    const active=equipped>=0?item===(equipped===rodSlot?rodName:equipped===torchRecipe?torchName:equipped===tableSlot?tableName:tools[equipped]):i===hotSlot
+    const active=equipped>=0?item===(equipped===rodSlot?rodName:equipped===tableSlot?tableName:tools[equipped]):i===hotSlot
     pen.fillStyle='#24192e'
     pen.fillRect(0,0,36,38)
     pen.fillStyle=active?'#ffe36b':'#ac754d'
@@ -607,6 +615,26 @@ function drawHotbar(){
     pen.restore()
   }
 }
+const offhand=$('offhand')
+const offPen=offhand.getContext('2d')
+function drawOffhandBar(){
+  offhandItems.forEach((item,i)=>{
+    offPen.save()
+    offPen.translate(i*36,0)
+    for(const [x,y,w,h,c] of [[0,0,36,38,'#24192e'],[1,1,34,35,usingOffhand(item)?'#ffe36b':'#6f8f9a'],[3,3,30,31,'#352b40']]){
+      offPen.fillStyle=c
+      offPen.fillRect(x,y,w,h)
+    }
+    paintOffhand(offPen,item)
+    offPen.restore()
+  })
+}
+const offhandAt=e=>{
+  const bounds=offhand.getBoundingClientRect()
+  return offhandItems[Math.min(3,Math.max(0,Math.floor((e.clientX-bounds.left)/bounds.width*4)))]
+}
+offhand.onpointerdown=e=>{if(mode==='play'&&actionPointer===null)useOffhand(offhandAt(e))}
+offhand.onpointermove=e=>offhand.title={Shield:'Shield (Q)',Map:'Map (M)',[torchName]:'Torch (Q)',[headset]:'Headphones (H)'}[offhandAt(e)]
 const food={Apple:1,Perch:2,Trout:3,Sunfish:5}
 function eat(item){
   const i=goods.indexOf(item)
@@ -618,7 +646,6 @@ function eat(item){
   save()
 }
 function selectSlot(slot){
-  if(state.slots[slot]===headset)return toggleHeadphones()
   if(state.slots[slot]==='Bike')return toggleBike()
   riding=false
   sound('click')
@@ -627,15 +654,13 @@ function selectSlot(slot){
   hotSlot=slot
   const item=state.slots[slot]
   fishing=null
-  equipped=item===rodName?rodSlot:item===torchName?torchRecipe:item===tableName?tableSlot:tools.indexOf(item)
+  equipped=item===rodName?rodSlot:item===tableName?tableSlot:tools.indexOf(item)
 }
 function useSlot(slot){
   const alreadyHeld=hotSlot===slot&&equipped===-1&&!riding
   selectSlot(slot)
   const item=state.slots[slot]
-  if(item==='Map'&&alreadyHeld)return openMap()
   if(food[item]&&alreadyHeld)return eat(item)
-  if(item==='Shield')toggleShield()
 }
 hotbar.onpointerdown=e=>{
   if(mode!=='play'||actionPointer!==null)return

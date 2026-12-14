@@ -55,7 +55,7 @@ function roomFree(x,y){
   if(Math.abs(x)>94||y< -31||y>66)return false
   if(Math.abs(x)<24&&y> -11&&y<23)return false
   if(x< -57&&y< -4)return false
-  if(x>68&&y< -13)return false
+  if(x>(state.house==='home'?46:68)&&y< -13)return false
   return !residents().some(o=>Math.abs(x-o.x)<14&&Math.abs(y-o.y)<9)
 }
 function moveInHouse(dt,dx,dy){
@@ -70,6 +70,7 @@ function moveInHouse(dt,dx,dy){
   followPlayer(dt)
 }
 function talk(){
+  if(state.house==='home')return roomAction()
   if(!conversation){
     const npc=residents().sort((a,b)=>distance(a)-distance(b))[0]
     if(!npc||distance(npc)>48)return
@@ -147,6 +148,15 @@ function drawHouseRoom(){
   for(let x=-88;x<-65;x+=7)rect(x,-26,2,14,light)
   frame(75,-30,14,14,'#dc7144')
   for(const [x,y] of [[76,-34],[87,-35],[81,-40]])oval(x,y,5,6,'#419756')
+  if(state.house==='home'){
+    frame(53,-71,40,55,oak)
+    for(const x of [56,74]){
+      frame(x,-68,17,49,honey)
+      rect(x+3,-64,11,28,oak)
+      rect(x===56?68:76,-42,3,4,outline)
+    }
+  }
+  if(mode==='sleeping')drawSleeper()
   // Braided rug and table.
   frame(-53,-17,106,58,accent)
   rect(-50,-14,100,52,light)
@@ -156,7 +166,7 @@ function drawHouseRoom(){
   rect(-12,56,24,12,'#ed7462')
   rect(-8,65,16,1,honey)
   const table={kind:'dining',y:22}
-  for(const o of [table,...residents(),...state.companions,player].sort((a,b)=>a.y-b.y)){
+  for(const o of [table,...residents(),...state.companions,...(mode==='sleeping'?[]:[player])].sort((a,b)=>a.y-b.y)){
     if(o===table){
       for(const x of [-18,13])rect(x,10,5,12,outline)
       frame(-21,-16,42,32,oak)
@@ -177,5 +187,6 @@ function drawHouseRoom(){
       ctx.restore()
     }
   }
+  homeHint()
   ctx.restore()
 }

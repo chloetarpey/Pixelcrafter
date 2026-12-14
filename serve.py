@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pixelcrafter local server: static files plus Apple Music control (macOS only).
+"""Pixelcrafter local server: static files, multiplayer rooms, and Apple Music control (macOS only).
 
   GET  /api/ping             tells the page this server is here
   GET  /api/music            now playing (never launches Music)
@@ -13,6 +13,8 @@
                              {"action": "shuffle", "on": bool}     {"action": "repeat", "mode": "off"|"all"|"one"}
 """
 import functools, http.server, json, math, os, pathlib, re, subprocess, sys, threading, time, urllib.parse, urllib.request
+
+import rooms
 
 ROOT = pathlib.Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", "8787"))
@@ -200,6 +202,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         path, _, query = self.path.partition("?")
         query = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+        if path == "/rooms":
+            return self.reply(200, rooms.listing(query.get("code")))
         if not path.startswith("/api/"):
             return super().do_GET()
         if self.headers.get("Host") not in HOSTS:                     # blocks DNS rebinding
@@ -228,6 +232,17 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 or self.headers.get("Origin") != "http://" + self.headers["Host"]
                 or self.headers.get("X-Pixelcrafter") != "1"):
             return self.reply(403, {"error": "forbidden"})
+        if self.path == "/rooms/lan":                                 # asked for on the Online screen
+            try:
+                return self.reply(200, {"address": rooms.open_lan()})
+            except OSError as e:
+                print("wifi:", e, file=sys.stderr)
+                return self.reply(503, {"error": "could not open"})
+        if self.path == "/rooms":
+            size = self.headers.get("Content-Length", "")
+            if not size.isdigit() or not 0 < int(size) <= rooms.MAX_BODY:
+                return self.reply(413, {"error": "too large"})
+            return self.reply(200, rooms.respond(self.rfile.read(int(size))))
         if self.path != "/api/music":
             return self.reply(404, {"error": "not found"})
 

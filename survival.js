@@ -106,12 +106,13 @@ function aimedEnemy(directOnly=false){
   let best=null,score=Infinity
   for(const o of enemies()){
     const d=distance(o)
-    const range=o.kind==='slime'?27:meleeRange()
-    if(d>range)continue
+    if(d>meleeRange())continue
     const dx=o.x-player.x,dy=o.y-player.y
     const miss=Math.hypot(dx-x,dy-hopHeight(o)-y)
-    const direct=miss<=(o.kind==='slime'?14:23)
-    const facing=dx*x+dy*y>=.48*d*length&&(o.kind!=='slime'||d<=21)
+    // A sword sweeps whatever is in front of it; other tools need a closer, truer hit on a slime.
+    const small=o.kind==='slime'&&equipped!==2
+    const direct=miss<=(small?14:23)
+    const facing=dx*x+dy*y>=.48*d*length&&(!small||d<=21)
     if(!direct&&(directOnly||(!facing&&d>20)))continue
     const rank=direct?miss:30+d
     if(rank<score){
@@ -155,8 +156,11 @@ canvas.onpointerdown=e=>{
   if(mode!=='play'||actionPointer!==null)return
   if(state.house)return talk()
   if(riding)toggleBike()
+  if(heldItem()===portalGun&&useGun(e))return
   if(e.button===2){
-    if(tamePet(worldPoint(e.clientX,e.clientY)))return
+    const at=worldPoint(e.clientX,e.clientY)
+    if(tamePet(at))return
+    if(state.torchOn&&placeTorch(at.x,at.y))return
     actionPointer=e.pointerId
     canvas.setPointerCapture(actionPointer)
     blocking=true
@@ -166,10 +170,6 @@ canvas.onpointerdown=e=>{
   if(e.button!==0)return
   const {x,y}=worldPoint(e.clientX,e.clientY)
   if(fishAt(x,y))return
-  if(equipped===tableSlot+2){
-    placeTorch(x,y)
-    return
-  }
   if(equipped===tableSlot){
     placeTable(x,y)
     return
@@ -183,7 +183,7 @@ canvas.onpointerdown=e=>{
   const trunk=!underground()&&trees.find(o=>!state.felled[o.id]&&Math.abs(x-o.x)<=29&&y>=o.y-62&&y<=o.y+7)
   const enemy=aimedEnemy(Boolean(trunk||rock))
   heldTarget=enemy||rock
-  if(!heldTarget&&e.pointerType==='touch'&&interact(x,y))return
+  if(!heldTarget&&e.pointerType==='touch'&&(interact(x,y)||state.torchOn&&placeTorch(x,y)))return
   if(!heldTarget)heldTarget=nearbyTree()||trunk
   actionPointer=e.pointerId
   canvas.setPointerCapture(actionPointer)
@@ -410,9 +410,9 @@ function nightOverlay(){
   if(dark){
     ctx.save()
     ctx.globalAlpha=dark
-    if(heldItem()===torchName){
+    if(state.torchOn){
       const camera=cameraOffset()
-      const x=player.x+camera.x+15*player.face,y=player.y+camera.y-24-height
+      const x=player.x+camera.x-13*player.face,y=player.y+camera.y-24-height
       const shade=ctx.createRadialGradient(x,y,10,x,y,108)
       shade.addColorStop(0,'#100c3000')
       shade.addColorStop(1,'#100c30a6')

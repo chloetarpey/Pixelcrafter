@@ -28,7 +28,7 @@ function roam(dt){
   petDelay-=dt
   if(petDelay<=0&&pets.length<3){
     petDelay=18+Math.random()*28
-    spawnPet(Math.random()<.5)
+    spawnPet(Math.random()<.6)
   }
   for(let i=pets.length-1;i>=0;i--){
     const pet=pets[i]
@@ -320,7 +320,7 @@ function openMap(){
   }
   fill(269,232,80,3,'#f4d18a')
   fill(308,197,3,72,'#f4d18a')
-  for(const house of homes)fill(307+house.x/12,231+house.y/12,5,4,house.roof)
+  for(const house of homes)if(house.id!=='home'||Math.abs(house.x)<468&&Math.abs(house.y)<420)fill(307+house.x/12,231+house.y/12,5,4,house.roof)
   fill(300,226,7,6,cream)
   fill(299,224,9,3,'#da5042')
   fill(315,234,10,5,'#54465e')
@@ -335,6 +335,23 @@ function openMap(){
   fill(327,32,3,9,cream)
   fill(146,mapY(0)-3,7,7,'#502f39')
   fill(147,mapY(0)-2,5,5,cream)
+  if(state.home){
+    const hx=mapX(state.home.x),hy=mapY(state.home.y)
+    fill(hx-4,hy-5,9,8,'#502f39')
+    fill(hx-3,hy-4,7,3,'#61d3b2')
+    fill(hx-2,hy-1,5,3,cream)
+  }
+  if(state.pyramid.found||state.sawInscription){
+    const sx=Math.round(mapX(site.x)),sy=Math.round(mapY(site.y))
+    if(state.pyramid.found)for(let i=0;i<6;i++){
+      fill(sx-i-1,sy-5+i,i*2+3,2,'#502f39')
+      fill(sx-i,sy-5+i,i*2+1,1,state.pyramid.layer>=5?'#ffcb32':'#b57bff')
+    }else{
+      fill(sx-4,sy-5,9,11,'#3a1d66')
+      pen.fillStyle='#f0dcff'
+      letters('?',(i,x,y)=>pen.fillRect(sx-2+x,sy-3+y,1,1))
+    }
+  }
   const px=mapX(location.x),py=mapY(location.y)
   fill(px-4,py-12,9,8,'#633737')
   fill(px-3,py-11,7,6,'#ff5040')

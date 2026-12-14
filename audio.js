@@ -111,6 +111,12 @@ const sound=(()=>{
     }else if(kind==='click'){
       tone(fx,t,659,.065,.085,'square')
       tone(fx,t+.035,988,.085,.16,'triangle')
+    }else if(kind==='portal'){
+      tone(fx,t,1250,.16,.16,'square',210)
+      tone(fx,t+.13,180,.34,.3,'triangle',720)
+      tone(fx,t+.22,540,.3,.1,'triangle',1180)
+    }else if(kind==='key'){
+      tone(fx,t,1500+Math.random()*500,.03,.06,'square',900)
     }else if(kind==='pickup'){
       if(t-lastPickup<.08)return
       lastPickup=t

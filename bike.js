@@ -45,7 +45,8 @@ function bikeSprite(p,phase){
 }
 function drawVerticalRider(back){
   const girl=state.style==='girl',cap=state.style==='boy'
-  const hair=girl?'#85402e':'#54302b'
+  const {hair:dye,hat,cut}=state.look
+  const hair=!cap&&dye||(girl?'#85402e':'#54302b'),capColor=dye||'#f44e37'
   const lift=Math.round(3*Math.sin(pedal))
   const sway=Math.round(Math.cos(pedal))
   rect(-3,-17,6,16,'#222039')
@@ -64,28 +65,28 @@ function drawVerticalRider(back){
   ctx.save()
   ctx.translate(sway,-12-Math.abs(sway))
   ctx.beginPath()
-  ctx.rect(girl?-16:-10,-36,girl?32:20,30)
+  ctx.rect(girl||hat?-20:-10,-48,girl||hat?40:20,42)
   ctx.clip()
-  hero(ctx,state.style,0,1)
+  hero(ctx,state.style,0,1,state.look)
   if(back){
     rect(-10,-33,20,19,'#100e16')
     rect(-9,-32,18,17,hair)
-    rect(-7,-30,11,2,girl?'#b3603b':'#744538')
-    if(cap){
-      rect(-8,-34,16,7,'#f44e37')
-      rect(-9,-29,18,3,'#ae3031')
+    rect(-7,-30,11,2,dye&&!cap?'#ffffff3d':girl?'#b3603b':'#744538')
+    if(cap&&!hat){
+      rect(-8,-34,16,7,capColor)
+      rect(-9,-29,18,3,dye||'#ae3031')
       rect(-3,-29,6,2,cream)
     }
-    if(girl){
+    if(girl&&cut)hairBack(cut,rect,hair)
+    else if(girl){
       rect(-8,-18,16,7,hair)
-      rect(-5,-22,2,9,'#a85636')
+      rect(-5,-22,2,9,dye?'#ffffff3d':'#a85636')
     }
+    if(hat)hatArt(ctx,hat)
   }else{
     rect(-7,-23,16,7,'#ffc685')
     for(const x of [-5,3])rect(x,-22,2,4,'#100e16')
-    if(cap){
-      rect(-10,-28,20,3,'#b33232')
-    }
+    if(cap&&!hat)rect(-10,-28,20,3,dye||'#b33232')
   }
   ctx.restore()
   if(state.wearing)headphones(ctx,sway,-12-Math.abs(sway))
@@ -103,7 +104,7 @@ function drawRider(){
   if(bikeVertical)return drawVerticalRider(bikeVertical<0)
   ctx.save()
   ctx.translate(0,-12)
-  hero(ctx,state.style,0,player.face)
+  hero(ctx,state.style,0,player.face,state.look)
   if(state.wearing)headphones(ctx,0,0,true)
   rect(7,-14,6,4,'#ffb678')
   ctx.restore()

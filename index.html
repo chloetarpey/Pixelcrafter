@@ -23,6 +23,7 @@ body:not([data-mode="play"]) :is(footer,#balance,#pause),
 body:not([data-mode="title"]) nav,
 body:not([data-mode="picker"]) #picker,
 body:not([data-mode="slots"]) #slots,
+body:not([data-mode="servers"]) #servers,
 body:not([data-mode="settings"]) #settings,
 body:not([data-mode="exit"]) #return{display:none}
 nav{position:fixed;top:72%;left:50%;transform:translate(-50%,-50%);display:flex;gap:clamp(10px,2vw,32px);animation:arrive .25s .7s both}
@@ -31,7 +32,7 @@ nav button,.panel,#return,.panel button{
   border:4px solid #502f39;border-radius:4px;background:#ffe8ad;color:#633737;
   box-shadow:0 5px #502f39,inset 0 0 0 3px #b96a3d,inset 0 0 0 6px #ffc575,inset 0 0 0 8px #de9553;
 }
-nav button{padding:5px;width:min(27vw,24vh,180px);height:auto;min-width:0}
+nav button{padding:5px;width:min(21vw,28vh,205px);height:auto;min-width:0}
 nav canvas{position:static;display:block;width:100%;height:auto}
 nav button:disabled{filter:saturate(.35) brightness(.82);cursor:default}
 nav button:enabled:hover,.panel button:hover,#return:hover{background:#fff6cb;transform:translateY(-4px)}
@@ -79,9 +80,15 @@ h2 .pixel{height:21px}
 @media(max-height:470px){#picker{gap:6px}#dialogue{padding:11px}#dialogue p{margin:0}#cast button{gap:3px}.sprite{height:23vh}}
 #hud{position:fixed;bottom:max(14px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;width:min(94vw,486px);pointer-events:none}
 #hud canvas{position:static;height:auto;display:block}
-#vitals{width:45%;margin-bottom:6px}
+#hud{display:grid;grid-template-columns:45% 34%;justify-content:space-between;align-items:end}
+#hud canvas{width:100%}
+#vitals{margin-bottom:6px}
+#offhand{margin-bottom:5px;pointer-events:auto;cursor:pointer}
+#hotbar{grid-column:1/-1}
+/* Beside an open music player, keep the off hand on the clear side. */
+@media(max-width:1180px){#hud{justify-content:start}#vitals{grid-column:1/-1;width:45%!important}}
 #hotbar{pointer-events:auto;cursor:pointer}
-@media(pointer:coarse) and (max-width:780px) and (orientation:portrait){footer{bottom:calc(20vw + 24px)}}
+@media(pointer:coarse) and (max-width:780px) and (orientation:portrait){footer{bottom:calc(31vw + 36px)}}
 @media(pointer:coarse) and (orientation:landscape){#hud{width:min(58vw,520px)}}
 body:not([data-mode="play"]) #hud,body:not([data-mode="dead"]) #dead{display:none}
 body:not([data-mode="trade"]) #trade{display:none}
@@ -111,8 +118,8 @@ body:not([data-mode="inventory"]) #inventory{display:none}
 #pack canvas{position:static;width:92%;height:92%;pointer-events:none}
 #pack .pixel{width:auto;height:min(2.9vw,2.8vh,16px);max-width:100%}
 #topRow,#craftRow,#belt{display:flex;align-items:center}
-#portrait{width:calc(var(--cell)*3);height:calc(var(--cell)*4);background:linear-gradient(#15233c,#384568);overflow:hidden}
-#portrait canvas{width:100%;height:auto}
+#portrait{width:calc(var(--cell)*2);height:calc(var(--cell)*4);background:linear-gradient(#15233c,#384568);overflow:hidden}
+#portrait canvas{width:138%;height:auto}
 #crafting{margin-left:calc(var(--cell)*.86);display:grid;gap:calc(var(--cell)*.16)}
 #craftRow{gap:calc(var(--cell)*.32);font-size:calc(var(--cell)*.46)}
 #craftGrid,#storage{display:grid;grid-template-columns:repeat(2,var(--cell))}
@@ -132,7 +139,7 @@ body:not([data-mode="inventory"]) #inventory{display:none}
 #pack #recipes button:hover{background:#5a7190}
 #pack button{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 #portrait{grid-template-columns:minmax(0,1fr)}
-#pack.atTable :is(#gear,#portrait){display:none}
+#pack.atTable :is(#gear,#portrait,#offGear){display:none}
 #pack.atTable #craftGrid{grid-template-columns:repeat(3,var(--cell))}
 #pack.atTable #crafting{position:relative;margin-left:calc(var(--cell)*1.35)}
 #pack.atTable #book{position:absolute;right:calc(100% + var(--cell)*.25);top:45%;height:var(--cell);width:var(--cell)}
@@ -168,8 +175,10 @@ body:not([data-mode="inventory"]) #inventory{display:none}
 <body data-mode="title">
 <canvas></canvas>
 <canvas id="balance" height="14" role="img"></canvas>
+<canvas id="perSecond" height="11" role="img"></canvas>
 <div id="hud">
   <canvas id="vitals" width="120" height="9" role="img"></canvas>
+  <canvas id="offhand" width="144" height="38" aria-label="Off hand: shield, torch, map, headphones"></canvas>
   <canvas id="hotbar" width="324" height="38" aria-label="Tools and inventory"></canvas>
 </div>
 <section class="panel" id="dead">
@@ -181,9 +190,10 @@ body:not([data-mode="inventory"]) #inventory{display:none}
   <button id="jump">Jump</button>
 </footer>
 <nav aria-label="Pixelcrafter">
-  <button id="new" aria-label="New"><canvas width="60" height="42"></canvas></button>
-  <button id="load" aria-label="Load"><canvas width="60" height="42"></canvas></button>
-  <button id="exit" aria-label="Exit"><canvas width="60" height="42"></canvas></button>
+  <button id="new" aria-label="New"><canvas width="78" height="42"></canvas></button>
+  <button id="load" aria-label="Load"><canvas width="78" height="42"></canvas></button>
+  <button id="online" aria-label="Online"><canvas width="78" height="42"></canvas></button>
+  <button id="exit" aria-label="Exit"><canvas width="78" height="42"></canvas></button>
 </nav>
 <button id="pause" aria-label="Settings">Ⅱ</button>
 <section id="picker">
@@ -218,6 +228,18 @@ body:not([data-mode="inventory"]) #inventory{display:none}
   <div id="slotList"></div>
   <button id="back">Back</button>
 </section>
+<section class="panel" id="servers">
+  <h2>Online</h2>
+  <p>Public servers</p>
+  <button data-room="Meadow"></button>
+  <button data-room="Harbor"></button>
+  <p>Private server</p>
+  <button id="createRoom">Create private server</button>
+  <form id="joinRoom"><input id="roomCode" maxlength="6" autocomplete="off" aria-label="Server code" placeholder="Code"><button>Join</button></form>
+  <output id="serverNote" role="status"></output>
+  <button id="openLan" hidden>Let friends on my wifi join</button>
+  <button id="leaveServers">Back</button>
+</section>
 <section class="panel" id="trade">
   <h2 id="tradeTitle"></h2>
   <div id="adminTabs" hidden><button id="worldTab">World</button><button id="creativeTab">Creative</button></div>
@@ -248,6 +270,7 @@ body:not([data-mode="inventory"]) #inventory{display:none}
     <div id="topRow">
       <div id="gear"></div>
       <div id="portrait"><canvas id="avatar" width="58" height="76"></canvas></div>
+      <div id="offGear"></div>
       <div id="crafting">
         <span id="craftTitle">Crafting</span>
         <div id="craftRow"><div id="craftGrid"></div>➜<button id="result" aria-label="Craft"></button></div>
@@ -268,13 +291,15 @@ body:not([data-mode="inventory"]) #inventory{display:none}
       <button>Map (1 wood)</button>
       <button><span>· · ■<br>· ■ ·<br>■ · ·</span> Fishing pole (3 wood)</button>
       <button>Headphones (Iron · Diamond · Iron)</button>
+      <button><span>■ ■ ■<br>■ ? ■<br>■ ■ ■</span> Portal gun (8 titanium + ???)</button>
       <button id="hideRecipes">Back</button>
     </div>
   </div>
 </section>
 <script>
 const $=id=>document.getElementById(id)
-const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d')
+const canvas=document.querySelector('canvas')
+let ctx=canvas.getContext('2d')
 let W,H
 let zoom=1
 const maxZoom=2.5
@@ -336,7 +361,7 @@ const digits=[
 ]
 function update(){
   const counter=$('balance')
-  const amount='$'+state.cash
+  const amount=cashLabel(state.cash)
   counter.width=17+amount.length*8
   counter.setAttribute('aria-label',amount)
   const pen=counter.getContext('2d')
@@ -354,7 +379,7 @@ function update(){
   for(const outline of [true,false]){
     pen.fillStyle=outline?ink:'#fffbe6'
     Array.from(amount).forEach((digit,index)=>{
-      (digit==="$"?[4,15,20,14,5,30,4]:digits[digit]).forEach((row,y)=>{
+      glyphs[digit.toUpperCase()].forEach((row,y)=>{
         for(let x=0;x<5;x++){
           if(row & (16>>x)){
             const left=17+8*index+x
@@ -454,7 +479,40 @@ function jump(){
   if(height===0)verticalSpeed=165
 }
 let walking=false
-function hero(ctx,style,step,face){
+// Hats cover the crown of every head, so all characters share the same art.
+function hatArt(pen,hat){
+  const rect=(x,y,w,h,c)=>{pen.fillStyle=c;pen.fillRect(x,y,w,h)}
+  if(hat==='beanie'){
+    rect(-10,-37,20,10,'#000000')
+    rect(-9,-36,18,6,'#d9465f')
+    rect(-9,-30,18,3,'#ff9aa9')
+    rect(-3,-41,6,5,'#000000')
+    rect(-2,-40,4,4,'#fff3ca')
+  }else if(hat==='straw'){
+    rect(-9,-39,18,10,'#000000')
+    rect(-8,-38,16,8,'#f4d27c')
+    rect(-8,-33,16,3,'#c8483f')
+    rect(-15,-31,30,5,'#000000')
+    rect(-14,-30,28,3,'#e3b45a')
+  }else if(hat==='flowers'){
+    rect(-10,-35,20,5,'#1f5c3f')
+    rect(-9,-34,18,3,'#4fae63')
+    for(const [i,c] of ['#ff7f9c','#fff3ca','#ffcb32','#b78cff'].entries()){
+      rect(-9+i*5,-36,4,4,c)
+      rect(-8+i*5,-35,2,2,c==='#ffcb32'?'#c9692a':'#ffcb32')
+    }
+  }else if(hat==='crown'){
+    for(const [x,h] of [[-9,5],[-3,7],[4,5]])rect(x,-35-h,6,h+2,'#000000')
+    rect(-9,-36,19,7,'#000000')
+    for(const [x,h] of [[-8,4],[-2,6],[5,4]])rect(x,-35-h,4,h,'#ffcb32')
+    rect(-8,-35,17,5,'#ffcb32')
+    rect(-8,-31,17,1,'#db8924')
+    rect(-1,-34,3,3,'#e8405a')
+    rect(-6,-33,2,2,'#6fd6ff')
+    rect(5,-33,2,2,'#6fd6ff')
+  }else luxuryHat(rect,hat)
+}
+function hero(ctx,style,step,face,look=null){
   const ink='#000000'
   function rect(x,y,w,h,color){
     ctx.fillStyle=color
@@ -466,7 +524,19 @@ function hero(ctx,style,step,face){
   const skin='#ffc685'
   const girl=style==='girl'
   const bob=Math.abs(step)
-  if(girl){
+  const cut=girl&&look?.cut,dress=girl&&look?.dress&&dresses[look.dress],skirt=girl&&look?.skirt&&skirts[look.skirt]
+  const top=dress?null:look?.top,pants=dress||skirt?null:look?.pants,dye=look?.hair,hat=look?.hat
+  // Dyed hair keeps its light and shade through a translucent second coat.
+  function hair(x,y,w,h,color,coat){
+    rect(x,y,w,h,dye||color)
+    if(dye&&coat)rect(x,y,w,h,coat)
+  }
+  const shine='#ffffff3d',shade='#00000026'
+  if(cut){
+    ctx.translate(0,-bob)
+    hairBehind(cut,rect,hair,step)
+    ctx.translate(0,bob)
+  }else if(girl){
     ctx.translate(0,-bob)
     for(const side of [-1,1]){
       const swing=Math.round(step*.7)
@@ -475,33 +545,45 @@ function hero(ctx,style,step,face){
       rect(side*10-3,-30,7,14,ink)
       rect(x-5,-22-lift,10,12,ink)
       rect(x+swing-4,-15-lift,8,8,ink)
-      rect(side*10-2,-29,5,13,'#874332')
-      rect(x-4,-21-lift,8,10,'#874332')
-      rect(x+swing-3,-14-lift,6,6,'#874332')
-      rect(x-3,-19-lift,2,6,'#bd6840')
-      rect(x+swing-2,-12-lift,2,3,'#bd6840')
+      hair(side*10-2,-29,5,13,'#874332')
+      hair(x-4,-21-lift,8,10,'#874332')
+      hair(x+swing-3,-14-lift,6,6,'#874332')
+      hair(x-3,-19-lift,2,6,'#bd6840',shine)
+      hair(x+swing-2,-12-lift,2,3,'#bd6840',shine)
     }
     ctx.translate(0,bob)
   }
   rect(-7,-7-bob,6,7+bob+step,ink)
   rect(2,-7-bob,6,7+bob-step,ink)
+  if(pants){
+    rect(-6,-7-bob,5,5+bob+step,pants)
+    rect(2,-7-bob,5,5+bob-step,pants)
+  }
   ctx.translate(0,-bob)
   rect(-9,-16,18,11,ink)
   rect(-11,-15,6,8,hands)
   rect(6,-15,5,8,hands)
+  if(pants&&!girl)rect(-8,-7,16,3,pants)
   const shirt=girl?'#ffffff':hoodie?'#202025':'#3679c7'
   rect(-7,-16,14,9,shirt)
-  if(girl){
+  if(dress||skirt)garment(rect,dress||skirt,!!dress)
+  else if(girl){
     rect(-8,-11,16,5,ink)
     rect(-10,-8,20,3,ink)
-    rect(-7,-10,14,4,'#f05979')
-    rect(-9,-8,18,2,'#ff7990')
+    rect(-7,-10,14,4,pants||'#f05979')
+    rect(-9,-8,18,2,pants||'#ff7990')
   }else if(hoodie){
     rect(-11,-15,22,5,'#141419')
     rect(-10,-15,20,3,'#38383e')
     rect(-5,-9,10,2,'#101014')
   }else{
     rect(-4,-15,8,6,'#68baff')
+  }
+  if(top){
+    rect(-10,-15,20,5,top)
+    rect(-7,-15,14,girl?5:9,top)
+    rect(-3,-15,6,2,'#fff1cf')
+    rect(-7,-11,14,1,'#0003')
   }
   // All three heads share the same crown, jaw and eye line.
   rect(-8,-35,16,7,ink)
@@ -510,34 +592,37 @@ function hero(ctx,style,step,face){
   rect(-2,-23,2,4,ink)
   rect(6,-23,2,4,ink)
   if(hoodie){
-    const hair='#54302b'
-    rect(-7,-34,13,6,hair)
-    rect(-9,-32,18,6,hair)
-    rect(-9,-27,4,8,hair)
-    rect(-6,-27,5,3,hair)
-    rect(-1,-27,4,2,hair)
-    rect(7,-27,3,2,hair)
-    rect(-6,-32,9,2,'#895337')
-    rect(-8,-30,5,2,'#895337')
+    const brown='#54302b'
+    hair(-7,-34,13,6,brown)
+    hair(-9,-32,18,6,brown)
+    hair(-9,-27,4,8,brown)
+    hair(-6,-27,5,3,brown)
+    hair(-1,-27,4,2,brown)
+    hair(7,-27,3,2,brown)
+    hair(-6,-32,9,2,'#895337',shine)
+    hair(-8,-30,5,2,'#895337',shine)
     rect(-5,-20,2,3,hands)
-    return
-  }
-  if(girl){
+  }else if(girl){
     rect(-10,-33,20,8,ink)
     rect(-8,-35,16,7,ink)
-    rect(-7,-34,14,7,'#a85636')
-    rect(-10,-31,20,6,'#85402e')
-    rect(-9,-27,5,8,'#85402e')
-    rect(-5,-26,5,3,'#85402e')
-    rect(-5,-32,7,2,'#d8844d')
+    hair(-7,-34,14,7,'#a85636')
+    hair(-10,-31,20,6,'#85402e',shade)
+    hair(-9,-27,5,8,'#85402e',shade)
+    hair(-5,-26,5,3,'#85402e',shade)
+    hair(-5,-32,7,2,'#d8844d',shine)
     rect(-5,-19,3,2,'#f58c76')
     rect(7,-19,3,2,'#f58c76')
-    return
+    if(cut)hairFront(cut,rect,hair)
+  }else if(hat){
+    hair(-8,-33,16,7,'#54302b')
+    hair(-9,-28,4,5,'#54302b')
+  }else{
+    hair(-8,-31,17,5,'#f44e37')
+    hair(-6,-33,12,4,'#ff7151',shine)
+    hair(-1,-28,15,3,'#b33232','#00000045')
+    rect(-1,-32,4,4,cream)
   }
-  rect(-8,-31,17,5,'#f44e37')
-  rect(-6,-33,12,4,'#ff7151')
-  rect(-1,-28,15,3,'#b33232')
-  rect(-1,-32,4,4,cream)
+  if(hat)hatArt(ctx,hat)
 }
 function ready(o){return !(state.ready[o.id]>Date.now())}
 function draw(o){
@@ -546,7 +631,8 @@ function draw(o){
   if(o.kind==='coin'&&!ready(o))return
   ctx.save()
   ctx.translate(Math.round(o.x),Math.round(o.y))
-  oval(0,0,o===player?11:o.kind==='tree'?21:o.w||6,o.h?6:3,o===player?'#00000066':'#264f482f')
+  if(session&&(o===player||o.kind==='guest'))standHere(o)
+  if(o!==site)oval(0,0,o===player?11:o.kind==='tree'?21:o.w||6,o.h?6:3,o===player?'#00000066':'#264f482f')
   if(o===player){
     ctx.translate(0,-Math.round(height))
     const step=height>0?3:walking?Math.round(Math.sin(time*(sprinting?24:16))*2):0
@@ -554,11 +640,14 @@ function draw(o){
     if(hurt>1)ctx.translate(Math.round(3*Math.sin(hurt*60)),0)
     if(heldTarget?.kind==='tree')ctx.translate(Math.round(player.face*swingReach()),0)
     if(riding){drawRider();ctx.restore();return}
-    hero(ctx,state.style,step,player.face)
+    if(mode==='waking'){wakePose();ctx.restore();return}
+    if(dance){dancer(ctx,state.style,state.look,dance,time-danceStart,player.face,true);ctx.restore();return}
+    hero(ctx,state.style,step,player.face,state.look)
     if(state.wearing)headphones(ctx,0,0,true)
+    drawOffhand(ctx,blocking)
     if(blocking){
       const lift=Math.round(7*guardPose)
-      const sleeve=state.style==='other'?'#202025':state.style==='girl'?'#ffffff':'#3679c7'
+      const sleeve=sleeveColor(state.style,state.look)
       rect(6,-15,5,8,sleeve)
       rect(9,-12-lift,5,5+lift,'#df905f')
       rect(5,-14-lift,8,5,'#ffb678')
@@ -576,7 +665,10 @@ function draw(o){
   }
   else if(o.kind==='tree')drawTree(o)
   else if(o.kind==='zombie')drawZombie(o)
-  else if(o.kind==='pet')drawPet(o)
+  else if(o.kind==='pet'){drawPet(o);petTag(o)}
+  else if(o.kind==='guest')drawGuest(o)
+  else if(o.kind==='warp')drawWarp(o)
+  else if(o.kind==='pyramid')drawPyramid()
   else if(o.kind==='slime')drawSlime(o)
   else if(o.kind==='apple')apple(0,Math.round(Math.sin(state.elapsed*4)*2)-8)
   else if(o.kind==='log')logIcon(ctx,-7,Math.round(Math.sin(state.clock*4+o.x)*2)-10)
@@ -654,6 +746,7 @@ onkeydown=e=>{
     return
   }
   if(!e.repeat&&key==='r')return toggleBike()
+  if(!e.repeat&&key==='q')return swapOffhand()
   if(!e.repeat&&key==='m'&&state.hasMap)return openMap()
   if(!e.repeat&&key==='f')return interact()
   if(!e.repeat&&(key==='b'||key==='e'))return openPanel('Bag')
@@ -666,8 +759,8 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase())
 setInterval(()=>{
-  if(mode==='play'&&state.stand){
-    state.cash+=state.stand
+  if(mode==='play'&&income()){
+    state.cash+=income()
     update()
   }
 },1000)
@@ -739,12 +832,13 @@ function frame(ms){
   try{
     const previousPedal=pedal
     renderFrame(ms)
+    lifeFrame()
     sound.bike(mode==='play'&&riding&&pedal!==previousPedal?(sprinting?2:1):0)
     if(crossing){
       const elapsed=time-crossing.start
       ctx.save()
       ctx.globalAlpha=Math.max(0,Math.min(1,elapsed/.22,(.5-elapsed)/.24))
-      rect(0,0,W,H,['house','door'].includes(crossing.portal.kind)?'#fff3ca':'#070912')
+      rect(0,0,W,H,crossing.portal.kind==='warp'?warpColors[crossing.portal.to][1]:['house','door'].includes(crossing.portal.kind)?'#fff3ca':'#070912')
       ctx.restore()
     }
   }catch(error){
@@ -758,21 +852,32 @@ function renderFrame(ms){
   time=ms/1000
   if(!last)titleStart=time
   requestAnimationFrame(frame)
-  if(mode==='title'||mode==='exit'||mode==='slots'||mode==='picker'){
+  if(mode==='title'||mode==='exit'||mode==='slots'||mode==='picker'||mode==='servers'){
     if(mode==='title')titleScreen()
     else sky()
     if(mode==='picker')drawCast()
     last=time
     return
   }
+  if(mode==='story'){
+    last=time
+    return drawStory()
+  }
   if(crossing)advanceCrossing()
   else if(mode==='play')tick(Math.min(time-last,.05))
   last=time
-  if(mode==='play')drawHotbar()
+  if(mode==='play'){drawHotbar();drawOffhandBar()}
   if(state.house)return drawHouseRoom()
   rect(0,0,W,H,'#40bad2')
   ctx.save()
   const camera=cameraOffset()
+  if(mode==='waking'){
+    const t=Math.min(1,Math.max(0,(time-wakeStart-1.6)/2.4))
+    const scale=1+2*(1-t*t*(3-2*t))
+    ctx.translate(W/2,H/2)
+    ctx.scale(scale,scale)
+    ctx.translate(-W/2,-H/2+9*(1-t))
+  }
   ctx.translate(camera.x,camera.y)
   if(underground()){
     caveFloor()
@@ -786,10 +891,11 @@ function renderFrame(ms){
     draw(ladder)
     rocks().forEach(draw)
     localTables().forEach(draw)
+    localWarps().forEach(draw)
     zombieList.forEach(draw)
     state.companions.forEach(draw)
-    if(heldItem()===torchName){
-      const x=player.x+15*player.face,y=player.y-24-height
+    if(state.torchOn){
+      const x=player.x-13*player.face,y=player.y-24-height
       rect(x-100,y-100,200,200,torchGlow(x,y))
     }
     draw(player)
@@ -808,27 +914,28 @@ function renderFrame(ms){
   }
   streamWorld()
   drawMainland()
-  ;[...objects,...localTables(),...state.drops,...slimes,...pets,...state.companions,player].filter(o=>Math.abs(o.x-player.x)<W/2+50&&Math.abs(o.y-player.y)<H/2+85).sort((a,b)=>a.y-b.y).forEach(draw)
+  ;[...objects,...localTables(),...state.drops,...slimes,...pets,...state.companions,...visibleGuests(),...localWarps(),player].filter(o=>Math.abs(o.x-player.x)<W/2+(o.wide||50)&&Math.abs(o.y-player.y)<H/2+85).sort((a,b)=>a.y-b.y).forEach(draw)
   drawLine()
   drawSplashes()
   placementPreview()
+  housePreview()
   ctx.restore()
   nightOverlay()
 }
 </script>
-<script src="survival.js?v=held1"></script>
+<script src="survival.js?v=reach1"></script>
 <script src="caves.js?v=pets6"></script>
-<script src="mines.js?v=music1"></script>
+<script src="mines.js?v=pyr1"></script>
 <dialog id="atlas" aria-label="Island map"><canvas width="360" height="300"></canvas></dialog>
 <button id="speech" hidden><span id="speaker"></span><span id="sentence"></span></button>
-<script src="houses.js?v=neighbors3"></script>
-<script src="terrain.js?v=mainland1"></script>
-<script src="islands.js?v=cycling2"></script>
-<script src="title.js?v=music1"></script>
-<script src="audio.js?v=music1"></script>
-<script src="inventory.js?v=music2"></script>
-<script src="bike.js?v=music2"></script>
-<script src="creative.js?v=music1"></script>
+<script src="houses.js?v=life2"></script>
+<script src="terrain.js?v=pyr1"></script>
+<script src="islands.js?v=pyr1"></script>
+<script src="title.js?v=new1"></script>
+<script src="audio.js?v=pyr1"></script>
+<script src="inventory.js?v=pyr1"></script>
+<script src="bike.js?v=look1"></script>
+<script src="creative.js?v=gun1"></script>
 <aside id="stereo" hidden aria-label="Music player">
   <div class="bar"><span>◉ Audio · Apple Music</span><button id="collapse" aria-label="Minimize player" aria-expanded="true">▾</button></div>
   <header>
@@ -855,6 +962,34 @@ function renderFrame(ms){
   <span id="mediaStatus" role="status"></span>
 </aside>
 <script src="player.js?v=tracks1"></script>
+<link rel="stylesheet" href="life.css?v=pyr1">
+<div id="emoteWheel" hidden role="group" aria-label="Emotes"></div>
+<output id="notice" hidden></output>
+<div id="bubbles" aria-hidden="true"></div>
+<section id="chatLog" hidden aria-label="Chat log">
+  <div id="logPanel" inert>
+    <div id="roomLog" role="log"></div>
+    <button id="copyCode" hidden>Copy server code</button>
+  </div>
+  <button id="logTab" aria-expanded="false" aria-controls="logPanel"><i></i></button>
+</section>
+<div id="chatMenu" hidden></div>
+<section id="chatBar" hidden aria-label="Chat">
+  <button id="phrases" aria-label="Quick phrases" title="Quick phrases"></button>
+  <button id="faces" aria-label="Faces" title="Faces"></button>
+  <button id="danceMenu" aria-label="Dance" title="Dance (hold I)"></button>
+  <form id="chatForm"><input id="chatInput" maxlength="140" autocomplete="off" aria-label="Chat message" placeholder=" "><button id="sendChat" aria-label="Send" title="Send"></button></form>
+  <button id="chatSettings" aria-label="Settings" title="Settings"></button>
+</section>
+<div id="corner">
+<div id="lifeHud"><button id="petButton" aria-label="Pets"><canvas id="paw" width="15" height="14"></canvas></button><button hidden id="danceButton">Dance <kbd>I</kbd></button><button hidden id="warp">Portal</button></div>
+</div>
+<dialog id="lifeBox"></dialog>
+<button id="skipStory">Skip</button>
+<script src="fashion.js?v=1"></script>
+<script src="life.js?v=pyr1"></script>
+<script src="pyramid.js?v=5"></script>
+<script src="rooms.js?v=tab1"></script>
 <script>requestAnimationFrame(frame)</script>
 </body>
 </html>

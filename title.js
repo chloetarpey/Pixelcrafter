@@ -7,7 +7,7 @@ const glyphs={
   Y:[27,27,27,14,4,4,4], Z:[31,3,6,12,24,24,31],
   ' ':[0], '?':[14,27,3,6,4,0,4], '!':[4,4,4,4,4,0,4],
   ',':[0,0,0,0,0,4,8], '.':[0,0,0,0,0,0,4], "'":[4,4,8],
-  '/':[1,3,2,4,8,24,16], '&':[12,18,20,8,21,18,13],
+  '/':[1,3,2,4,8,24,16], '+':[0,4,4,31,4,4], '&':[12,18,20,8,21,18,13],
   '$':[4,15,20,14,5,30,4], ...digits,
   P:[30,27,27,30,24,24,24], I:[31,14,14,14,14,14,31],
   X:[27,27,14,4,14,27,27], E:[31,24,24,30,24,24,31],
@@ -24,11 +24,11 @@ function letters(word,paint){
     })
   })
 }
-for(const id of ['new','load','exit']){
+for(const id of ['new','load','online','exit']){
   const button=$(id)
   const art=button.querySelector('canvas').getContext('2d')
   art.fillStyle='#633737'
-  letters(id.toUpperCase(),(i,x,y)=>art.fillRect(31-6*id.length+12*i+2*x,14+2*y,2,2))
+  letters(id.toUpperCase(),(i,x,y)=>art.fillRect(40-6*id.length+12*i+2*x,14+2*y,2,2))
 }
 function sky(){
   const gradient=ctx.createLinearGradient(0,0,0,H)
@@ -103,7 +103,7 @@ function pixelText(element,text=element.textContent.trim()){
   letters(text.toUpperCase(),(i,x,y)=>pen.fillRect(i*6+x,y,1,1))
   element.replaceChildren(art)
 }
-document.querySelectorAll('#trade button,#dead h2,#respawn,#settings h2,#settings button,#cast span,#picker p,#continue,#nameContinue,#cancel,#back,#return,#jump').forEach(el=>pixelText(el))
+document.querySelectorAll('#trade button,#dead h2,#respawn,#settings h2,#settings button,#cast span,#picker p,#continue,#nameContinue,#cancel,#back,#return,#jump,#servers :is(h2,p,button:not([data-room]))').forEach(el=>pixelText(el))
 
 function addSymbol(style,color){
   const art=document.createElement('canvas')
@@ -248,6 +248,7 @@ $('cancel').onclick=()=>{
 let titleStart=0
 let mode='title'
 let activeSlot=0
+let pendingRoom=null
 const slotKey=number=>'pixelcrafter'+number
 const saves=new Map()
 function readSlot(number){
@@ -265,7 +266,7 @@ function show(next){
   mode=next
   document.body.dataset.mode=next
   if(next==='title'){
-    if(activeSlot)deck.pause()
+    if(activeSlot){deck.pause();disconnectRoom()}
     titleStart=time
     zoom=1
     resize()
@@ -273,7 +274,7 @@ function show(next){
 }
 function save(){
   syncSlots()
-  const companions=state.companions.map(({cat,coat})=>({cat,coat}))
+  const companions=state.companions.map(({cat,coat,name})=>({cat,coat,name}))
   const data={...state,companions,ready:{...state.ready},position:{...player}}
   saves.set(activeSlot,data)
   try{
@@ -295,6 +296,8 @@ function start(number,data){
   state.stand=data?.stand??0
   state.ready={...data?.ready}
   restoreGear(data)
+  restoreLife(data)
+  restorePyramid(data)
   restoreHouses(data)
   restoreWorld(data)
   Object.assign(player,data?.position||{x:0,y:0,face:1})
@@ -330,12 +333,15 @@ function start(number,data){
   }
   height=verticalSpeed=0
   resetFollowers()
-  show(state.hearts?'play':'dead')
+  // Only a newly created player wakes up; saved ones carry on playing.
+  if(data)show(state.hearts?'play':'dead')
+  else wakeUp()
   update()
+  enterRoom()
 }
 function chooseSlot(create){
   creating=create
-  pixelText($('slotTitle'),create?'New game':'Load game')
+  pixelText($('slotTitle'),pendingRoom?'Play as':create?'New game':'Load game')
   $('slotList').replaceChildren()
   for(const [number,data] of saves){
     const button=document.createElement('button')
@@ -352,7 +358,7 @@ function chooseSlot(create){
       portrait.save()
       portrait.translate(17,35)
       portrait.scale(.8,.8)
-      hero(portrait,style,0,1)
+      hero(portrait,style,0,1,savedLook(data))
       portrait.restore()
       const gender=document.querySelector('#'+style+' .symbol')?.cloneNode()
       if(gender){
@@ -368,20 +374,27 @@ function chooseSlot(create){
       identity.append(name)
     }else pixelText(identity,'Save '+number)
     const balance=document.createElement('span')
-    pixelText(balance,data?'$'+data.cash:'Empty')
+    pixelText(balance,data?cashLabel(data.cash):'Empty')
     button.append(identity,balance)
     button.onclick=()=>{
       if(!create&&!data)return picker(number)
-      if(create&&data&&!confirm('Replace Save '+number+' and its $'+data.cash+'?'))return
-      start(number,create?null:data)
+      if(!create||!data)return start(number,create?null:data)
+      // Asked in the game: browsers can silently block pop-up questions.
+      lifeBox.replaceChildren()
+      line('h2','Replace this save?')
+      line('p',(data.name||'Player')+' and '+cashLabel(data.cash)+' will be gone for good.')
+      choice('Replace it',()=>{lifeBox.close();start(number,null)})
+      choice('Keep it',()=>lifeBox.close())
+      lifeBox.showModal()
     }
     $('slotList').append(button)
   }
   show('slots')
 }
-$('new').onclick=()=>picker()
-$('load').onclick=()=>chooseSlot(false)
-$('back').onclick=()=>creating?show('picker'):show('title')
+$('new').onclick=()=>{pendingRoom=null;picker()}
+$('load').onclick=()=>{pendingRoom=null;chooseSlot(false)}
+$('online').onclick=()=>openServers()
+$('back').onclick=()=>creating?show('picker'):pendingRoom?openServers():show('title')
 $('exit').onclick=()=>{
   show('exit')
   window.close()
@@ -394,6 +407,7 @@ function pause(){
   if(mode==='trade'||mode==='inventory')return show('play')
   if(mode==='picker')return $('cancel').onclick()
   if(mode==='slots')return $('back').onclick()
+  if(mode==='servers')return show('title')
   if(mode==='play'){
     save()
     show('settings')
